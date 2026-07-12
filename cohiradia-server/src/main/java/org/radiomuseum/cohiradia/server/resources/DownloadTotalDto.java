@@ -15,6 +15,9 @@ public class DownloadTotalDto {
     @JsonProperty(value = "id")
     int id;
 
+    @JsonProperty(value = "name")
+    String name;
+
     @JsonProperty(value = "total")
     long total;
 

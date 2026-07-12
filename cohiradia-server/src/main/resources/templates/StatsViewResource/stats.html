@@ -1,0 +1,210 @@
+{#include base}
+{#title}Cohiradia Download-Statistik{/title}
+{#body}
+<header>
+    <h1>Download-Statistik</h1>
+    <a class="back-link" href="/view2/recordings/">← Aufnahmen</a>
+</header>
+
+<div class="kpi-grid">
+    <div class="kpi"><div class="value" id="kpi-total">–</div><div class="label">Downloads gesamt</div></div>
+    <div class="kpi"><div class="value" id="kpi-recordings">–</div><div class="label">Aufnahmen geladen</div></div>
+    <div class="kpi"><div class="value" id="kpi-bytes">–</div><div class="label">Volumen</div></div>
+    <div class="kpi"><div class="value" id="kpi-range">–</div><div class="label">Zeitraum</div></div>
+</div>
+
+<h2>Downloads pro Aufnahme</h2>
+<div class="card"><div id="chart-recordings" class="chart"></div></div>
+
+<h2>Downloads pro Monat</h2>
+<div class="card"><div id="chart-monthly" class="chart"></div></div>
+
+<h2>Detail <span class="hint" id="detail-hint">— Aufnahme im Balken oder in der Tabelle wählen</span></h2>
+<section id="detail" class="hidden">
+    <div class="chart-grid">
+        <div class="card"><div id="chart-detail-monthly" class="chart chart-sm"></div></div>
+        <div class="card"><div id="chart-detail-format" class="chart chart-sm"></div></div>
+    </div>
+</section>
+
+<h2>Alle Aufnahmen</h2>
+<div class="card">
+    <table id="table">
+        <thead>
+            <tr>
+                <th>Aufnahme</th>
+                <th class="num">wav-Teile</th>
+                <th class="num">zip</th>
+                <th class="num">dat</th>
+                <th class="num">Summe</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+{|
+(function () {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const textColor = dark ? '#e6eaf0' : '#1c2430';
+    const axisColor = dark ? '#94a3b8' : '#64748b';
+    const lineColor = dark ? '#262f3b' : '#e2e5ea';
+    const palette = ['#5aa2f0', '#1565c0', '#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
+    const grid = { left: 52, right: 24, top: 24, bottom: 90 };
+
+    function fmtGB(bytes) {
+        return (Number(bytes || 0) / 1073741824).toFixed(2) + ' GB';
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function newChart(el) {
+        const chart = echarts.init(el, null, { renderer: 'canvas' });
+        window.addEventListener('resize', function () { chart.resize(); });
+        return chart;
+    }
+
+    const catAxis = function (data, rotate) {
+        return { type: 'category', data: data, axisLabel: { color: axisColor, rotate: rotate || 0, interval: 0 }, axisLine: { lineStyle: { color: lineColor } } };
+    };
+    const valAxis = function () {
+        return { type: 'value', minInterval: 1, axisLabel: { color: axisColor }, splitLine: { lineStyle: { color: lineColor } } };
+    };
+
+    const recChart = newChart(document.getElementById('chart-recordings'));
+    const monthlyChart = newChart(document.getElementById('chart-monthly'));
+    let detailMonthlyChart = null, detailFormatChart = null;
+
+    let breakdown = [];
+    const nameById = {};
+
+    function getJson(url) {
+        return fetch(url).then(function (r) { return r.json(); });
+    }
+
+    Promise.all([
+        getJson('/api/stats/overview'),
+        getJson('/api/stats/downloads/totals'),
+        getJson('/api/stats/downloads'),
+        getJson('/api/stats/downloads/monthly')
+    ]).then(function (res) {
+        const overview = res[0], totals = res[1], monthly = res[3];
+        breakdown = res[2];
+        totals.forEach(function (t) { nameById[t.id] = t.name; });
+        renderKpis(overview);
+        renderRecordings(totals);
+        renderMonthly(monthlyChart, monthly, 'Downloads', palette[1]);
+        renderTable(totals);
+    }).catch(function (e) {
+        console.error('Failed to load stats', e);
+    });
+
+    function renderKpis(o) {
+        document.getElementById('kpi-total').textContent = o.totalDownloads;
+        document.getElementById('kpi-recordings').textContent = o.distinctRecordings;
+        document.getElementById('kpi-bytes').textContent = fmtGB(o.totalBytes);
+        document.getElementById('kpi-range').textContent = o.firstEvent
+            ? (o.firstEvent.substring(0, 10) + ' – ' + o.lastEvent.substring(0, 10))
+            : '–';
+    }
+
+    function renderRecordings(totals) {
+        const top = totals.slice(0, 25);
+        const ids = top.map(function (t) { return t.id; });
+        recChart.setOption({
+            grid: grid,
+            tooltip: { trigger: 'axis' },
+            xAxis: catAxis(top.map(function (t) { return t.name; }), 40),
+            yAxis: valAxis(),
+            series: [{ type: 'bar', data: top.map(function (t) { return t.total; }), itemStyle: { color: palette[0] } }]
+        });
+        recChart.off('click');
+        recChart.on('click', function (p) { selectRecording(ids[p.dataIndex]); });
+        if (totals.length > top.length) {
+            recChart.setOption({ title: { text: 'Top 25 von ' + totals.length + ' Aufnahmen', right: 0, top: 0, textStyle: { color: axisColor, fontSize: 11, fontWeight: 'normal' } } });
+        }
+    }
+
+    function renderMonthly(chart, monthly, label, color) {
+        chart.setOption({
+            grid: grid,
+            tooltip: { trigger: 'axis' },
+            xAxis: catAxis(monthly.map(function (m) { return m.month; }), 0),
+            yAxis: valAxis(),
+            series: [{ type: 'bar', name: label, data: monthly.map(function (m) { return m.count; }), itemStyle: { color: color } }]
+        });
+    }
+
+    function renderTable(totals) {
+        const byId = {};
+        breakdown.forEach(function (b) {
+            const row = byId[b.id] || (byId[b.id] = { wav: 0, zip: 0, dat: 0 });
+            if (b.format === 'wav') row.wav += b.count;
+            else if (b.format === 'zip') row.zip += b.count;
+            else if (b.format === 'dat') row.dat += b.count;
+        });
+        const tbody = document.querySelector('#table tbody');
+        tbody.innerHTML = '';
+        totals.forEach(function (t) {
+            const r = byId[t.id] || { wav: 0, zip: 0, dat: 0 };
+            const tr = document.createElement('tr');
+            tr.className = 'clickable';
+            tr.innerHTML =
+                '<td><a href="/view2/recordings/' + t.id + '">' + escapeHtml(t.name) + '</a></td>' +
+                '<td class="num">' + r.wav + '</td>' +
+                '<td class="num">' + r.zip + '</td>' +
+                '<td class="num">' + r.dat + '</td>' +
+                '<td class="num">' + t.total + '</td>';
+            tr.addEventListener('click', function (ev) {
+                if (ev.target.tagName === 'A') return;
+                selectRecording(t.id);
+            });
+            tbody.appendChild(tr);
+        });
+    }
+
+    function selectRecording(id) {
+        const name = nameById[id] || ('#' + id);
+        document.getElementById('detail').classList.remove('hidden');
+        document.getElementById('detail-hint').textContent = '— ' + name;
+
+        if (!detailMonthlyChart) detailMonthlyChart = newChart(document.getElementById('chart-detail-monthly'));
+        if (!detailFormatChart) detailFormatChart = newChart(document.getElementById('chart-detail-format'));
+
+        getJson('/api/stats/downloads/monthly?id=' + id).then(function (monthly) {
+            detailMonthlyChart.setOption({
+                title: { text: 'Downloads pro Monat', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
+                grid: { left: 52, right: 24, top: 40, bottom: 60 },
+                tooltip: { trigger: 'axis' },
+                xAxis: catAxis(monthly.map(function (m) { return m.month; }), 0),
+                yAxis: valAxis(),
+                series: [{ type: 'line', name: name, data: monthly.map(function (m) { return m.count; }), smooth: true, areaStyle: {}, itemStyle: { color: palette[0] } }]
+            }, true);
+        });
+
+        const agg = {};
+        breakdown.filter(function (b) { return b.id === id; }).forEach(function (b) {
+            agg[b.format] = (agg[b.format] || 0) + b.count;
+        });
+        const pieData = Object.keys(agg).map(function (k) { return { name: k, value: agg[k] }; });
+        detailFormatChart.setOption({
+            title: { text: 'Nach Format', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
+            tooltip: { trigger: 'item' },
+            legend: { bottom: 0, textStyle: { color: textColor } },
+            color: palette,
+            series: [{ type: 'pie', radius: ['40%', '65%'], center: ['50%', '52%'], data: pieData, label: { color: textColor } }]
+        }, true);
+
+        document.getElementById('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+})();
+|}
+</script>
+{/body}
+{/include}

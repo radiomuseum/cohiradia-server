@@ -107,9 +107,22 @@
 
         footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; }
 
+        /* Stats: KPI cards + charts */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+        .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
+        .kpi .value { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .kpi .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: .25rem; }
+        .chart { width: 100%; height: 380px; }
+        .chart-sm { height: 300px; }
+        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .card + .card, .chart-grid { margin-top: 1rem; }
+        .hidden { display: none; }
+        tbody tr.clickable { cursor: pointer; }
+
         @media (max-width: 640px) {
             .hide-sm { display: none; }
             h1 { font-size: 1.3rem; }
+            .chart-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
