@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 
 import java.text.NumberFormat;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +36,12 @@ public class RecordingDescriptor {
         var format = NumberFormat.getNumberInstance();
         format.setMaximumFractionDigits(2);
         return format.format(((double) parts().stream().map(RecordingPartDescriptor::size).reduce(Long::sum).orElse(0L) / 1024 / 1024 / 1024));
+    }
+
+    private static final DateTimeFormatter START_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
+
+    public String startDateFormatted() {
+        return startDate == null ? "" : startDate.format(START_DATE_FORMAT);
     }
 
 }

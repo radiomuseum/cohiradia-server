@@ -1,21 +1,57 @@
 {@java.util.List<org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor> descriptors}
-<!doctype html>
-<html>
-<head>
-    <meta charset="utf-8"/>
-    <title>Cohiradia Recordings (Radiomuseum.org)</title>
-    <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/patternfly/3.24.0/css/patternfly.min.css">
-</head>
-<body>
-<div class="container">
+{#include base}
+{#title}Cohiradia Recordings (Radiomuseum.org){/title}
+{#body}
+<header>
     <h1>Cohiradia Recordings</h1>
-    <ul>
-        {#for descriptor in descriptors}
-        <li><a href="/files/wav/?part=">{descriptor.name()}</a> ({descriptor.sizeAsGB()} GB)</li>
-        {/for}
-    </ul>
-    <hr>
-    <footer>powered by <a href="https://www.radiomuseum.org">radiomuseum.org</a>.</footer>
+    <span class="count">{descriptors.size()} recording{#if descriptors.size() != 1}s{/if}</span>
+</header>
+
+<input type="search" id="filter" class="search" placeholder="Search recordings…" autocomplete="off" aria-label="Search recordings">
+
+<div class="card">
+    <table id="recordings">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th class="num hide-sm">Center freq.</th>
+                <th class="num hide-sm">Sample rate</th>
+                <th class="num hide-sm">Start date</th>
+                <th class="num hide-sm">Parts</th>
+                <th class="num">Size</th>
+            </tr>
+        </thead>
+        <tbody>
+            {#for descriptor in descriptors}
+            <tr>
+                <td data-name><a href="/view2/recordings/{descriptor.id()}">{descriptor.name()}</a></td>
+                <td class="num hide-sm">{descriptor.centerFrequency()} kHz</td>
+                <td class="num hide-sm">{descriptor.sampleRate()} S/s</td>
+                <td class="num hide-sm">{descriptor.startDateFormatted()}</td>
+                <td class="num hide-sm">{descriptor.parts().size()}</td>
+                <td class="num">{descriptor.sizeAsGB()} GB</td>
+            </tr>
+            {/for}
+        </tbody>
+    </table>
+    <div class="empty" id="empty">No recordings match your search.</div>
 </div>
-</body>
-</html>
+
+<script>
+    const filter = document.getElementById('filter');
+    const rows = Array.from(document.querySelectorAll('#recordings tbody tr'));
+    const empty = document.getElementById('empty');
+    filter.addEventListener('input', () => {
+        const q = filter.value.trim().toLowerCase();
+        let visible = 0;
+        for (const row of rows) {
+            const name = row.querySelector('[data-name]').textContent.toLowerCase();
+            const show = name.includes(q);
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        }
+        empty.style.display = visible ? 'none' : 'block';
+    });
+</script>
+{/body}
+{/include}
