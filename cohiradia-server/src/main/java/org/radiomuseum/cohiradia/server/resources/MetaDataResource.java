@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.api;
+package org.radiomuseum.cohiradia.server.resources;
 
 import io.quarkus.logging.Log;
 import jakarta.inject.Inject;
