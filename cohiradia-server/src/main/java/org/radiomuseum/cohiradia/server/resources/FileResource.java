@@ -12,6 +12,8 @@ import jakarta.ws.rs.core.StreamingOutput;
 import org.apache.commons.io.IOUtils;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
+import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
+import org.radiomuseum.cohiradia.server.repositories.DownloadStatsRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.io.BufferedInputStream;
@@ -30,6 +32,9 @@ public class FileResource {
     @Inject
     MetadataCache cache;
 
+    @Inject
+    DownloadStatsRepository stats;
+
     @GET
     @Path("/wav/{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
@@ -43,6 +48,8 @@ public class FileResource {
                     Files.newInputStream(file.toPath(), StandardOpenOption.READ), BUFFER_SIZE)) {
                 IOUtils.copy(src, output);
             }
+            // Only reached when the full part was streamed without error.
+            stats.record(id, "wav", part, recordingPart.size());
         };
 
         return Response.ok(stream)
@@ -68,6 +75,8 @@ public class FileResource {
                     }
                 }
             }
+            // Only reached when the whole zip (incl. central directory) was streamed without error.
+            stats.record(id, "zip", -1, totalBytes(descriptor));
         };
 
         return Response.ok(stream)
@@ -90,6 +99,8 @@ public class FileResource {
                     IOUtils.copy(src, output);
                 }
             }
+            // Only reached when all parts were streamed without error.
+            stats.record(id, "dat", -1, totalBytes(descriptor));
         };
 
         return Response.ok(stream)
@@ -99,6 +110,10 @@ public class FileResource {
 
     private static File partFile(RecordingDescriptor descriptor, String name) {
         return new File(new File(descriptor.basePath()), name);
+    }
+
+    private static long totalBytes(RecordingDescriptor descriptor) {
+        return descriptor.parts().stream().mapToLong(RecordingPartDescriptor::size).sum();
     }
 
     private static String attachment(String filename) {

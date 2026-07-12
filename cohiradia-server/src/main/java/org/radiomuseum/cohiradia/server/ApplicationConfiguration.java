@@ -25,5 +25,9 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.storage.base", defaultValue = "./cohistore")
     File basePathStorage;
 
+    @Inject
+    @ConfigProperty(name = "rmorg.stats.log", defaultValue = "./download-stats.jsonl")
+    File statsLog;
+
 
 }
