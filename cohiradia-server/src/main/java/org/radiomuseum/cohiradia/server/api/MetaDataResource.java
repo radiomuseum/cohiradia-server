@@ -14,6 +14,8 @@ import org.eclipse.microprofile.context.ManagedExecutor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.meta.yaml.YamlRepository;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.repositories.GitRepository;
+import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 import org.radiomuseum.cohiradia.server.transformer.TransformerFacade;
 
 import java.io.File;

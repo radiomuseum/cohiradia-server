@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.api;
+package org.radiomuseum.cohiradia.server.repositories;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;

@@ -1,0 +1,83 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Cohiradia serves archived SDR (software-defined radio) recordings for the Radiomuseum. It hosts large WAV/DAT IQ recording files, exposes metadata about them, and provides tooling to validate, transform, and repair the recording files and their metadata. It is a Quarkus (Java 17) multi-module Maven project that builds to GraalVM native images.
+
+## Modules
+
+- **cohiradia-meta** — Domain library, no web framework. Owns the file/metadata model and all binary parsing:
+  - `yaml/MetaData` — curated recording metadata (frequency, band, encoding, radio stations), read/written as YAML/JSON via `YamlRepository`.
+  - `descriptor/RecordingDescriptor` + `RecordingPartDescriptor` — describes an on-disk recording split into parts; read from a `descriptor.yaml` in each recording directory (`DescriptorRepositoryImpl`).
+  - `sdruno/` — parsers for SDRuno WAV header chunks (`RiffHeader`, `FmtHeader`, `DataHeader`, `AuxiHeader`, aggregated by `SdrUnoHeaders`) and a `Validator` that cross-checks header values against file size and YAML metadata.
+  - `wav/`, `dat/` — filename conventions (`WavFilename`, `DatFilename`) and serialization helpers.
+  - `utils/` — byte-level helpers (`ByteUtils`, `ByteArrayBuilder`) and `JacksonFactory` (shared YAML/JSON mappers).
+  - `lts/` — long-term storage abstraction (`Storage`/`Bucket`); `StorageImpl` is currently a stub.
+- **cohiradia-server** — Quarkus REST/servlet app that serves recordings and metadata. Depends on cohiradia-meta.
+- **cohiradia-cli** — Picocli command-line tool for batch metadata/file operations. Depends on cohiradia-meta. Its `pom.xml` builds the runnable native image.
+
+Dependency direction: `server` and `cli` both depend on `meta`; `meta` depends on nothing internal.
+
+## Server architecture
+
+- `MetadataCache` (`@ApplicationScoped`, `@Startup`) — loads all `MetaData` (by id) and `RecordingDescriptor` (by id and by path) into in-memory `ConcurrentHashMap`s at boot. This is the central lookup used by every resource/servlet. Call `reload()` after files change on disk.
+- `MetaDataResource` (`/api/metadata`) — JSON API listing metadata and triggering ops: `/pull` (git pull the metadata repo), `/reload` (rebuild cache), `/import` (async transform of recordings via `TransformerFacade`).
+- `GitRepository` — wraps JGit to pull the metadata git repository (the parent dir of `rmorg.meta.base`).
+- `TransformerFacade` — dispatches on the metadata `uri` extension: `.wav` → `SDRUno2SDRUno`, `.dat` → `Dat2SDRUno`.
+- `ViewResource` (`/view2/recordings`) — Qute-templated HTML views. Templates use type-safe `@CheckedTemplate` and live in `src/main/resources/templates/ViewResource/`.
+- **Servlets** stream large binary files directly (bypassing JAX-RS): `WavServlet` (`/files/wav/*`), `WavZipServlet` (`/files/wavzip/*`), `RFCorderServlet` (`/files/dat/*`), `WavPatchServlet` (`/patch/wav/nfn/*`). They resolve files via `MetadataCache` + descriptor `basePath`.
+
+### Required configuration
+
+The server reads these config properties (see `ApplicationConfiguration`); they must point at real directories or startup fails:
+- `rmorg.meta.base` — directory of YAML metadata files (its parent is the git repo pulled by `GitRepository`).
+- `rmorg.descriptor.base` — directory whose subdirectories each contain a `descriptor.yaml` plus recording parts.
+- `rmorg.storage.base` — long-term storage path (default `./cohistore`).
+
+## CLI
+
+Entry point `Main` (`@QuarkusMain`) wires Picocli subcommands under the `cohiradia-cli` parent command, using `RunAll` execution. Subcommands (Picocli `name=`):
+`sdruno-cleanup-filenames`, `sdruno-delete-next-filename`, `sdruno-update`, `view`, `validate`, `yaml-create`, `yaml-validate`, `yaml-excel-export`. Excel export uses Apache POI (`cli/template/`).
+
+## Common commands
+
+Use the Maven wrapper (`./mvnw`) from the repo root.
+
+```bash
+# Build everything (JVM), run tests
+./mvnw clean install
+
+# Build without tests
+./mvnw clean install -DskipTests
+
+# Run all tests (unit tests live only in cohiradia-meta)
+./mvnw test
+
+# Run one module's tests
+./mvnw -pl cohiradia-meta test
+
+# Run a single test class / method
+./mvnw -pl cohiradia-meta test -Dtest=WavFilenameTest
+./mvnw -pl cohiradia-meta test -Dtest=SdrUnoHeadersTest#methodName
+
+# Run the server in Quarkus dev mode (live reload)
+./mvnw -pl cohiradia-server quarkus:dev
+
+# Run the CLI in dev mode, passing args after --
+./mvnw -pl cohiradia-cli quarkus:dev -Dquarkus.args="validate ..."
+
+# Native build (GraalVM) — required for the Docker images
+./mvnw clean install -Pnative
+```
+
+Docker: `Dockerfile` builds and packages the **CLI** native runner (despite the name); `Dockerfile.cli` builds the CLI standalone. Both use the Quarkus native-image builder image.
+
+## Conventions
+
+- **Lombok** is used throughout (`@Data`, `@Builder`, `@Getter`, `@SneakyThrows`, `@Accessors(fluent = true)`). Note the mix of styles: meta domain classes (`RecordingDescriptor`) use **fluent accessors** (`descriptor.name()`), while `MetaData` uses standard bean getters (`getUri()`). Match the surrounding class.
+- **CDI**: prefer `@Dependent`/`@ApplicationScoped` beans and field `@Inject` (the existing pattern), not constructor injection.
+- **Jackson** YAML/JSON mappers must be obtained from `JacksonFactory` so JSR-310 date handling stays consistent. YAML keys are kebab-case via `@JsonProperty`.
+- Native-image builds are sensitive to reflection; the `cohiradia-meta` `pom.xml` runs the Jandex plugin so its beans are indexed for Quarkus/Arc.
+- The whole project builds `uber-jar` by default (`quarkus.package.jar.type` in the root pom).

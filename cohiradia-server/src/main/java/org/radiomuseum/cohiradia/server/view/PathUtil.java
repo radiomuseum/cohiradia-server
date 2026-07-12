@@ -3,7 +3,7 @@ package org.radiomuseum.cohiradia.server.view;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
-import org.radiomuseum.cohiradia.server.api.MetadataCache;
+import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 @Dependent
 public class PathUtil {

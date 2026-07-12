@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
-import org.radiomuseum.cohiradia.server.api.MetadataCache;
+import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.io.BufferedInputStream;
 import java.io.File;

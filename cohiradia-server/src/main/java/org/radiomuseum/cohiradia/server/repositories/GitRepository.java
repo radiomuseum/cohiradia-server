@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.api;
+package org.radiomuseum.cohiradia.server.repositories;
 
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;

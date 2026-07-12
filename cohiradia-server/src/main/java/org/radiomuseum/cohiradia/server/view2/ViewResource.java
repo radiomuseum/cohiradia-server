@@ -11,7 +11,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
-import org.radiomuseum.cohiradia.server.api.MetadataCache;
+import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 import org.radiomuseum.cohiradia.server.view.PathUtil;
 
 import java.util.List;
