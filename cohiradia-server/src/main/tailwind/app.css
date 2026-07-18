@@ -1,0 +1,154 @@
+/*
+ * Tailwind v4 source. Compiled by scripts/build-css.sh (standalone CLI, no Node needed) into
+ * src/main/resources/META-INF/resources/css/app.css, which is committed. Re-run the script after
+ * changing utility classes in the Qute templates.
+ */
+@import "tailwindcss";
+@source "../resources/templates";
+
+/* Design tokens — single source of truth for light/dark theming. */
+:root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --border: #e2e5ea;
+    --text: #1c2430;
+    --muted: #64748b;
+    --accent: #1565c0;
+    --hover: #f0f4fa;
+    --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0f141a;
+        --surface: #171d26;
+        --border: #262f3b;
+        --text: #e6eaf0;
+        --muted: #94a3b8;
+        --accent: #5aa2f0;
+        --hover: #1e2732;
+    }
+}
+
+/* Expose the tokens as Tailwind utilities (bg-surface, text-muted, border-line, ...). */
+@theme inline {
+    --color-page: var(--bg);
+    --color-surface: var(--surface);
+    --color-line: var(--border);
+    --color-ink: var(--text);
+    --color-muted: var(--muted);
+    --color-accent: var(--accent);
+    --color-wash: var(--hover);
+    --radius-card: var(--radius);
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+    }
+    a { color: var(--accent); }
+    h1 { font-size: 1.6rem; font-weight: 700; margin: 0; }
+    h2 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .75rem; }
+    h2 .hint { font-weight: 400; font-size: .8rem; color: var(--muted); }
+}
+
+@layer components {
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .count { color: var(--muted); font-size: .9rem; }
+
+    /* Back link */
+    .back-link { display: inline-block; margin-bottom: 1rem; text-decoration: none; font-size: .9rem; }
+    .back-link:hover { text-decoration: underline; }
+
+    /* Search */
+    .search {
+        width: 100%;
+        margin: 1.5rem 0 1rem;
+        padding: .7rem 1rem;
+        font-size: 1rem;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+    }
+    .search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    /* Card */
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+    }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .8rem 1rem; text-align: left; }
+    thead th {
+        font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+        color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600;
+    }
+    tbody tr { border-top: 1px solid var(--border); }
+    tbody tr:hover { background: var(--hover); }
+    tbody tr:first-child { border-top: none; }
+    tbody tr.clickable { cursor: pointer; }
+    td a { text-decoration: none; font-weight: 600; }
+    td a:hover { text-decoration: underline; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+    .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); display: none; }
+
+    /* Detail: logo */
+    .logo { display: block; margin: 1rem 0 1.5rem; width: 100%; max-width: 260px; }
+
+    /* Detail: metadata grid */
+    .meta-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 1px; background: var(--border);
+    }
+    .meta-grid > div { background: var(--surface); padding: 1rem 1.15rem; }
+    .meta-grid .label { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .meta-grid .value { display: block; font-size: 1.05rem; font-variant-numeric: tabular-nums; margin-top: .2rem; }
+
+    /* Detail: download rows */
+    .download {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        padding: .8rem 1rem; text-decoration: none; color: var(--text);
+        border-top: 1px solid var(--border);
+    }
+    .download:first-child { border-top: none; }
+    .download:hover { background: var(--hover); }
+    .download-name { font-weight: 600; color: var(--accent); word-break: break-all; }
+    .download-size { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; }
+
+    /* Charts */
+    .chart { width: 100%; height: 380px; }
+    .chart-sm { height: 300px; }
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .card + .card, .chart-grid { margin-top: 1rem; }
+
+    /* Stats dashboard: segmented range control */
+    .preset-btn {
+        @apply cursor-pointer rounded-full px-3 py-1 text-sm text-muted transition-colors;
+    }
+    .preset-btn:hover { @apply text-ink; }
+    .preset-btn.active { @apply bg-accent font-semibold text-white; }
+
+    /* Stats dashboard: active filter chips */
+    .chip {
+        @apply inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm;
+    }
+    .chip button { @apply cursor-pointer leading-none text-muted; }
+    .chip button:hover { @apply text-ink; }
+
+    @media (max-width: 640px) {
+        .hide-sm { display: none; }
+        h1 { font-size: 1.3rem; }
+        .chart-grid { grid-template-columns: 1fr; }
+    }
+}

@@ -70,6 +70,10 @@ Use the Maven wrapper (`./mvnw`) from the repo root.
 
 # Native build (GraalVM) — required for the Docker images
 ./mvnw clean install -Pnative
+
+# Rebuild the committed Tailwind CSS after changing utility classes in Qute templates
+# (downloads the standalone Tailwind CLI once into scripts/.tailwind/, no Node needed)
+scripts/build-css.sh
 ```
 
 Docker: `Dockerfile` builds and packages the **CLI** native runner (despite the name); `Dockerfile.cli` builds the CLI standalone. Both use the Quarkus native-image builder image.
@@ -80,4 +84,6 @@ Docker: `Dockerfile` builds and packages the **CLI** native runner (despite the 
 - **CDI**: prefer `@Dependent`/`@ApplicationScoped` beans and field `@Inject` (the existing pattern), not constructor injection.
 - **Jackson** YAML/JSON mappers must be obtained from `JacksonFactory` so JSR-310 date handling stays consistent. YAML keys are kebab-case via `@JsonProperty`.
 - Native-image builds are sensitive to reflection; the `cohiradia-meta` `pom.xml` runs the Jandex plugin so its beans are indexed for Quarkus/Arc.
+- **Styling** uses Tailwind v4: source of truth is `cohiradia-server/src/main/tailwind/app.css` (design tokens + legacy component classes); `scripts/build-css.sh` compiles it to the **committed** `META-INF/resources/view2/css/app.css`, which `base.html` links. Never edit the compiled file; re-run the script after changing classes in templates and commit the output. Time-based stats bucketing is fixed to `Europe/Zurich` (`DownloadStatsRepository.ZONE`).
+- **Static assets must live under an already-proxied path prefix** (e.g. `/view2/...`): the production reverse proxy (Plesk/nginx on cohiradia.radiomuseum.org) only forwards the known prefixes (`/view2`, `/api`, `/files`, `/patch`) to Quarkus — a new top-level path returns a bare nginx 404 until the proxy config is extended.
 - The whole project builds `uber-jar` by default (`quarkus.package.jar.type` in the root pom).

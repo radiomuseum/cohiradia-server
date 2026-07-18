@@ -2,142 +2,272 @@
 {#title}Cohiradia Download-Statistik{/title}
 {#body}
 <header>
-    <h1>Download-Statistik</h1>
-    <a class="back-link" href="/view2/recordings/">← Aufnahmen</a>
+    <div>
+        <h1>Download-Statistik</h1>
+        <a class="back-link" href="/view2/recordings/">← Aufnahmen</a>
+    </div>
+    <div id="presets" class="inline-flex rounded-full border border-line bg-surface p-1">
+        <button class="preset-btn" data-preset="30d">30 T</button>
+        <button class="preset-btn" data-preset="3m">3 M</button>
+        <button class="preset-btn" data-preset="12m">12 M</button>
+        <button class="preset-btn" data-preset="all">Alle</button>
+    </div>
 </header>
 
-<div class="kpi-grid">
-    <div class="kpi"><div class="value" id="kpi-total">–</div><div class="label">Downloads gesamt</div></div>
-    <div class="kpi"><div class="value" id="kpi-recordings">–</div><div class="label">Aufnahmen geladen</div></div>
-    <div class="kpi"><div class="value" id="kpi-bytes">–</div><div class="label">Volumen</div></div>
-    <div class="kpi"><div class="value" id="kpi-range">–</div><div class="label">Zeitraum</div></div>
+<div id="chips" class="mt-3 hidden flex-wrap items-center gap-2"></div>
+
+<div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="card p-5">
+        <div id="kpi-total" class="text-3xl font-bold tabular-nums">–</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">Downloads</div>
+    </div>
+    <div class="card p-5">
+        <div id="kpi-recordings" class="text-3xl font-bold tabular-nums">–</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">Aufnahmen</div>
+    </div>
+    <div class="card p-5">
+        <div id="kpi-bytes" class="text-3xl font-bold tabular-nums">–</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">Volumen</div>
+    </div>
+    <div class="card p-5">
+        <div id="kpi-trend" class="text-3xl font-bold tabular-nums">–</div>
+        <div id="kpi-trend-label" class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">vs. Vorperiode</div>
+    </div>
 </div>
 
-<h2>Downloads pro Aufnahme</h2>
-<div class="card"><div id="chart-recordings" class="chart"></div></div>
-
-<h2>Downloads pro Monat</h2>
-<div class="card"><div id="chart-monthly" class="chart"></div></div>
-
-<h2>Detail <span class="hint" id="detail-hint">— Aufnahme im Balken oder in der Tabelle wählen</span></h2>
-<section id="detail" class="hidden">
-    <div class="chart-grid">
-        <div class="card"><div id="chart-detail-monthly" class="chart chart-sm"></div></div>
-        <div class="card"><div id="chart-detail-format" class="chart chart-sm"></div></div>
+<div class="card mt-4 p-5">
+    <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div class="font-semibold">Zeitverlauf <span id="hero-granularity" class="text-sm font-normal text-muted"></span></div>
+        <div id="hero-hint" class="text-xs text-muted">Balken anklicken, um den Zeitraum einzugrenzen</div>
     </div>
-</section>
+    <div id="chart-hero" class="chart"></div>
+</div>
 
-<h2>Alle Aufnahmen</h2>
-<div class="card">
+<div class="card mt-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <div class="font-semibold">Aufnahmen <span id="table-range" class="text-sm font-normal text-muted"></span></div>
+        <input id="table-search" type="search" placeholder="Aufnahme suchen …"
+               class="w-56 rounded-full border border-line bg-page px-4 py-1.5 text-sm outline-none focus:border-accent"/>
+    </div>
     <table id="table">
         <thead>
             <tr>
                 <th>Aufnahme</th>
-                <th class="num">wav-Teile</th>
-                <th class="num">zip</th>
-                <th class="num">dat</th>
+                <th class="w-1/3">Downloads</th>
+                <th class="num hide-sm">wav</th>
+                <th class="num hide-sm">zip</th>
+                <th class="num hide-sm">dat</th>
                 <th class="num">Summe</th>
             </tr>
         </thead>
         <tbody></tbody>
     </table>
+    <div id="table-empty" class="hidden px-5 py-8 text-center text-muted">Keine Downloads im gewählten Zeitraum.</div>
 </div>
+
+<section id="detail" class="mt-4 hidden">
+    <div class="mb-2 flex items-center justify-between">
+        <div class="font-semibold">Detail <span id="detail-name" class="font-normal text-muted"></span></div>
+        <button id="detail-close" class="cursor-pointer text-sm text-muted hover:text-ink">Schliessen ✕</button>
+    </div>
+    <div class="chart-grid !mt-0">
+        <div class="card p-4"><div id="chart-detail-series" class="chart chart-sm"></div></div>
+        <div class="card p-4"><div id="chart-detail-format" class="chart chart-sm"></div></div>
+    </div>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <script>
 {|
 (function () {
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const textColor = dark ? '#e6eaf0' : '#1c2430';
-    const axisColor = dark ? '#94a3b8' : '#64748b';
-    const lineColor = dark ? '#262f3b' : '#e2e5ea';
-    const palette = ['#5aa2f0', '#1565c0', '#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
-    const grid = { left: 52, right: 24, top: 24, bottom: 90 };
+    'use strict';
 
-    function fmtGB(bytes) {
-        return (Number(bytes || 0) / 1073741824).toFixed(2) + ' GB';
+    // ---------- Theme ----------
+    const css = getComputedStyle(document.documentElement);
+    const token = function (name) { return css.getPropertyValue(name).trim(); };
+    const textColor = token('--text'), axisColor = token('--muted'), lineColor = token('--border');
+    const accent = token('--accent');
+    const palette = [accent, '#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
+
+    // ---------- State ----------
+    // preset drives the range unless a month/week drill-down chip is active.
+    const state = { preset: 'all', month: null, week: null, recording: null };
+    let breakdown = [];        // current-range (id, format, part, count) rows, reused for the pie
+    let currentParams = {};    // from/to of the current range, reused for the detail series
+    let currentGranularity = 'month';
+    const nameById = {};
+
+    // ---------- Date helpers (all in ISO yyyy-MM-dd strings, UTC-based math) ----------
+    function iso(y, monthIndex, d) { return new Date(Date.UTC(y, monthIndex, d)).toISOString().substring(0, 10); }
+    function today() { const n = new Date(); return iso(n.getFullYear(), n.getMonth(), n.getDate()); }
+    function addDays(day, n) {
+        const t = new Date(day + 'T00:00:00Z');
+        t.setUTCDate(t.getUTCDate() + n);
+        return t.toISOString().substring(0, 10);
+    }
+    function daysBetween(from, to) {
+        return Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+    }
+    // Monday of an ISO week bucket like "2025-W44" (Jan 4 is always in week 1).
+    function isoWeekMonday(bucket) {
+        const y = +bucket.substring(0, 4), w = +bucket.substring(6);
+        const jan4 = new Date(Date.UTC(y, 0, 4));
+        jan4.setUTCDate(jan4.getUTCDate() - (jan4.getUTCDay() + 6) % 7 + (w - 1) * 7);
+        return jan4.toISOString().substring(0, 10);
     }
 
+    const MONTH_FMT = new Intl.DateTimeFormat('de-CH', { month: 'long', year: 'numeric' });
+    const DAY_FMT = new Intl.DateTimeFormat('de-CH', { day: 'numeric', month: 'short' });
+    function monthLabel(b) { return MONTH_FMT.format(new Date(b + '-01T00:00:00Z')); }
+    function weekLabel(b) { return 'KW ' + (+b.substring(6)) + ' ' + b.substring(0, 4); }
+    function dayLabel(b) { return DAY_FMT.format(new Date(b + 'T00:00:00Z')); }
+    function bucketLabel(b, granularity) {
+        return granularity === 'month' ? monthLabel(b) : granularity === 'week' ? weekLabel(b) : dayLabel(b);
+    }
+
+    // ---------- Range derivation ----------
+    function currentRange() {
+        if (state.week) {
+            const monday = isoWeekMonday(state.week);
+            return { from: monday, to: addDays(monday, 6), granularity: 'day' };
+        }
+        if (state.month) {
+            const y = +state.month.substring(0, 4), m = +state.month.substring(5);
+            return { from: iso(y, m - 1, 1), to: iso(y, m, 0), granularity: 'week' };
+        }
+        const t = today();
+        switch (state.preset) {
+            case '30d': return { from: addDays(t, -29), to: t, granularity: 'day' };
+            case '3m':  return { from: addDays(t, -90), to: t, granularity: 'week' };
+            case '12m': return { from: addDays(t, -364), to: t, granularity: 'month' };
+            default:    return { from: null, to: null, granularity: 'month' };
+        }
+    }
+    function previousRange(r) {
+        if (!r.from) return null;
+        const len = daysBetween(r.from, r.to);
+        return { from: addDays(r.from, -len), to: addDays(r.from, -1) };
+    }
+
+    // ---------- API ----------
+    function api(path, params) {
+        const q = Object.entries(params || {})
+            .filter(function (e) { return e[1] !== null && e[1] !== undefined && e[1] !== ''; })
+            .map(function (e) { return e[0] + '=' + encodeURIComponent(e[1]); })
+            .join('&');
+        return fetch('/api/stats' + path + (q ? '?' + q : '')).then(function (r) { return r.json(); });
+    }
+
+    // ---------- Charts ----------
+    function newChart(el) {
+        const chart = echarts.init(el, null, { renderer: 'canvas' });
+        window.addEventListener('resize', function () { chart.resize(); });
+        return chart;
+    }
+    const heroChart = newChart(document.getElementById('chart-hero'));
+    let detailSeriesChart = null, detailFormatChart = null;
+
+    function catAxis(labels, rotate) {
+        return {
+            type: 'category', data: labels,
+            axisLabel: { color: axisColor, rotate: rotate || 0, hideOverlap: true },
+            axisLine: { lineStyle: { color: lineColor } }, axisTick: { show: false }
+        };
+    }
+    function valAxis() {
+        return { type: 'value', minInterval: 1, axisLabel: { color: axisColor }, splitLine: { lineStyle: { color: lineColor } } };
+    }
+
+    // ---------- Rendering ----------
+    function fmtGB(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(1) + ' GB'; }
+    function fmtCount(n) { return Number(n || 0).toLocaleString('de-CH'); }
     function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
     }
 
-    function newChart(el) {
-        const chart = echarts.init(el, null, { renderer: 'canvas' });
-        window.addEventListener('resize', function () { chart.resize(); });
-        return chart;
-    }
-
-    const catAxis = function (data, rotate) {
-        return { type: 'category', data: data, axisLabel: { color: axisColor, rotate: rotate || 0, interval: 0 }, axisLine: { lineStyle: { color: lineColor } } };
-    };
-    const valAxis = function () {
-        return { type: 'value', minInterval: 1, axisLabel: { color: axisColor }, splitLine: { lineStyle: { color: lineColor } } };
-    };
-
-    const recChart = newChart(document.getElementById('chart-recordings'));
-    const monthlyChart = newChart(document.getElementById('chart-monthly'));
-    let detailMonthlyChart = null, detailFormatChart = null;
-
-    let breakdown = [];
-    const nameById = {};
-
-    function getJson(url) {
-        return fetch(url).then(function (r) { return r.json(); });
-    }
-
-    Promise.all([
-        getJson('/api/stats/overview'),
-        getJson('/api/stats/downloads/totals'),
-        getJson('/api/stats/downloads'),
-        getJson('/api/stats/downloads/monthly')
-    ]).then(function (res) {
-        const overview = res[0], totals = res[1], monthly = res[3];
-        breakdown = res[2];
-        totals.forEach(function (t) { nameById[t.id] = t.name; });
-        renderKpis(overview);
-        renderRecordings(totals);
-        renderMonthly(monthlyChart, monthly, 'Downloads', palette[1]);
-        renderTable(totals);
-    }).catch(function (e) {
-        console.error('Failed to load stats', e);
-    });
-
-    function renderKpis(o) {
-        document.getElementById('kpi-total').textContent = o.totalDownloads;
-        document.getElementById('kpi-recordings').textContent = o.distinctRecordings;
-        document.getElementById('kpi-bytes').textContent = fmtGB(o.totalBytes);
-        document.getElementById('kpi-range').textContent = o.firstEvent
-            ? (o.firstEvent.substring(0, 10) + ' – ' + o.lastEvent.substring(0, 10))
-            : '–';
-    }
-
-    function renderRecordings(totals) {
-        const top = totals.slice(0, 25);
-        const ids = top.map(function (t) { return t.id; });
-        recChart.setOption({
-            grid: grid,
-            tooltip: { trigger: 'axis' },
-            xAxis: catAxis(top.map(function (t) { return t.name; }), 40),
-            yAxis: valAxis(),
-            series: [{ type: 'bar', data: top.map(function (t) { return t.total; }), itemStyle: { color: palette[0] } }]
+    function renderPresets() {
+        document.querySelectorAll('#presets .preset-btn').forEach(function (btn) {
+            const active = !state.month && !state.week && btn.dataset.preset === state.preset;
+            btn.classList.toggle('active', active);
         });
-        recChart.off('click');
-        recChart.on('click', function (p) { selectRecording(ids[p.dataIndex]); });
-        if (totals.length > top.length) {
-            recChart.setOption({ title: { text: 'Top 25 von ' + totals.length + ' Aufnahmen', right: 0, top: 0, textStyle: { color: axisColor, fontSize: 11, fontWeight: 'normal' } } });
-        }
     }
 
-    function renderMonthly(chart, monthly, label, color) {
-        chart.setOption({
-            grid: grid,
-            tooltip: { trigger: 'axis' },
-            xAxis: catAxis(monthly.map(function (m) { return m.month; }), 0),
+    function renderChips() {
+        const box = document.getElementById('chips');
+        box.innerHTML = '';
+        const chips = [];
+        if (state.month) chips.push({ label: monthLabel(state.month), clear: function () { state.month = null; state.week = null; } });
+        if (state.week) chips.push({ label: weekLabel(state.week), clear: function () { state.week = null; } });
+        chips.forEach(function (c) {
+            const el = document.createElement('span');
+            el.className = 'chip';
+            el.innerHTML = escapeHtml(c.label) + ' <button aria-label="Filter entfernen">✕</button>';
+            el.querySelector('button').addEventListener('click', function () { c.clear(); refresh(); });
+            box.appendChild(el);
+        });
+        box.classList.toggle('hidden', chips.length === 0);
+        box.classList.toggle('flex', chips.length > 0);
+    }
+
+    function renderKpis(overview, prevOverview, range) {
+        document.getElementById('kpi-total').textContent = fmtCount(overview.totalDownloads);
+        document.getElementById('kpi-recordings').textContent = fmtCount(overview.distinctRecordings);
+        document.getElementById('kpi-bytes').textContent = fmtGB(overview.totalBytes);
+        const trend = document.getElementById('kpi-trend');
+        const label = document.getElementById('kpi-trend-label');
+        trend.classList.remove('text-emerald-500', 'text-rose-500');
+        if (!range.from) {
+            // Whole history: no previous period to compare against, show the covered range instead.
+            trend.textContent = overview.firstEvent
+                ? overview.firstEvent.substring(0, 10) + ' – ' + overview.lastEvent.substring(0, 10) : '–';
+            trend.classList.add('!text-base');
+            label.textContent = 'Zeitraum';
+            return;
+        }
+        trend.classList.remove('!text-base');
+        label.textContent = 'vs. Vorperiode';
+        const prev = prevOverview ? prevOverview.totalDownloads : 0;
+        if (!prev) {
+            trend.textContent = overview.totalDownloads > 0 ? 'neu' : '–';
+            return;
+        }
+        const pct = Math.round((overview.totalDownloads - prev) / prev * 100);
+        trend.textContent = (pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : '▬ ') + pct + ' %';
+        if (pct > 0) trend.classList.add('text-emerald-500');
+        if (pct < 0) trend.classList.add('text-rose-500');
+    }
+
+    function renderHero(series, granularity) {
+        const granLabels = { month: 'monatlich', week: 'wöchentlich', day: 'täglich' };
+        document.getElementById('hero-granularity').textContent = '· ' + granLabels[granularity];
+        document.getElementById('hero-hint').classList.toggle('hidden', granularity === 'day');
+        heroChart.setOption({
+            grid: { left: 48, right: 16, top: 16, bottom: 48 },
+            tooltip: {
+                trigger: 'axis',
+                formatter: function (ps) {
+                    const p = ps[0];
+                    return bucketLabel(series[p.dataIndex].bucket, granularity) + '<br/><b>' + fmtCount(p.value) + '</b> Downloads';
+                }
+            },
+            xAxis: catAxis(series.map(function (s) { return bucketLabel(s.bucket, granularity); }), series.length > 16 ? 40 : 0),
             yAxis: valAxis(),
-            series: [{ type: 'bar', name: label, data: monthly.map(function (m) { return m.count; }), itemStyle: { color: color } }]
+            series: [{
+                type: 'bar', data: series.map(function (s) { return s.count; }),
+                itemStyle: { color: accent, borderRadius: [4, 4, 0, 0] },
+                cursor: granularity === 'day' ? 'default' : 'pointer',
+                barMaxWidth: 48
+            }]
+        }, true);
+        heroChart.off('click');
+        heroChart.on('click', function (p) {
+            const bucket = series[p.dataIndex].bucket;
+            if (granularity === 'month') { state.month = bucket; state.week = null; }
+            else if (granularity === 'week') { state.week = bucket; }
+            else return;
+            refresh();
         });
     }
 
@@ -145,46 +275,85 @@
         const byId = {};
         breakdown.forEach(function (b) {
             const row = byId[b.id] || (byId[b.id] = { wav: 0, zip: 0, dat: 0 });
-            if (b.format === 'wav') row.wav += b.count;
-            else if (b.format === 'zip') row.zip += b.count;
-            else if (b.format === 'dat') row.dat += b.count;
+            row[b.format] = (row[b.format] || 0) + b.count;
         });
+        const max = totals.length ? totals[0].total : 1;
         const tbody = document.querySelector('#table tbody');
         tbody.innerHTML = '';
         totals.forEach(function (t) {
             const r = byId[t.id] || { wav: 0, zip: 0, dat: 0 };
             const tr = document.createElement('tr');
             tr.className = 'clickable';
+            tr.dataset.name = (t.name || '').toLowerCase();
             tr.innerHTML =
                 '<td><a href="/view2/recordings/' + t.id + '">' + escapeHtml(t.name) + '</a></td>' +
-                '<td class="num">' + r.wav + '</td>' +
-                '<td class="num">' + r.zip + '</td>' +
-                '<td class="num">' + r.dat + '</td>' +
-                '<td class="num">' + t.total + '</td>';
+                '<td><div class="flex items-center gap-2">' +
+                    '<div class="h-2 flex-1 overflow-hidden rounded-full bg-wash">' +
+                        '<div class="h-full rounded-full bg-accent" style="width:' + Math.max(2, Math.round(t.total / max * 100)) + '%"></div>' +
+                    '</div></div></td>' +
+                '<td class="num hide-sm">' + fmtCount(r.wav) + '</td>' +
+                '<td class="num hide-sm">' + fmtCount(r.zip) + '</td>' +
+                '<td class="num hide-sm">' + fmtCount(r.dat) + '</td>' +
+                '<td class="num font-semibold !text-ink">' + fmtCount(t.total) + '</td>';
             tr.addEventListener('click', function (ev) {
                 if (ev.target.tagName === 'A') return;
                 selectRecording(t.id);
             });
             tbody.appendChild(tr);
         });
+        document.getElementById('table-empty').classList.toggle('hidden', totals.length > 0);
+        applySearch();
     }
 
-    function selectRecording(id) {
-        const name = nameById[id] || ('#' + id);
-        document.getElementById('detail').classList.remove('hidden');
-        document.getElementById('detail-hint').textContent = '— ' + name;
+    function applySearch() {
+        const term = document.getElementById('table-search').value.trim().toLowerCase();
+        document.querySelectorAll('#table tbody tr').forEach(function (tr) {
+            tr.classList.toggle('hidden', term !== '' && tr.dataset.name.indexOf(term) < 0);
+        });
+    }
 
-        if (!detailMonthlyChart) detailMonthlyChart = newChart(document.getElementById('chart-detail-monthly'));
+    function renderTableRange(range) {
+        let label = 'im gesamten Zeitraum';
+        if (state.week) label = weekLabel(state.week);
+        else if (state.month) label = monthLabel(state.month);
+        else if (range.from) label = dayLabel(range.from) + ' – ' + dayLabel(range.to);
+        document.getElementById('table-range').textContent = '· ' + label;
+    }
+
+    // ---------- Detail (one recording within the current range) ----------
+    function selectRecording(id) {
+        state.recording = id;
+        renderDetail();
+        document.getElementById('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderDetail() {
+        const id = state.recording;
+        const section = document.getElementById('detail');
+        if (id === null) {
+            section.classList.add('hidden');
+            return;
+        }
+        section.classList.remove('hidden');
+        document.getElementById('detail-name').textContent = '· ' + (nameById[id] || ('#' + id));
+        if (!detailSeriesChart) detailSeriesChart = newChart(document.getElementById('chart-detail-series'));
         if (!detailFormatChart) detailFormatChart = newChart(document.getElementById('chart-detail-format'));
 
-        getJson('/api/stats/downloads/monthly?id=' + id).then(function (monthly) {
-            detailMonthlyChart.setOption({
-                title: { text: 'Downloads pro Monat', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
-                grid: { left: 52, right: 24, top: 40, bottom: 60 },
-                tooltip: { trigger: 'axis' },
-                xAxis: catAxis(monthly.map(function (m) { return m.month; }), 0),
+        const granularity = currentGranularity;
+        api('/downloads/series', Object.assign({ granularity: granularity, id: id }, currentParams)).then(function (series) {
+            detailSeriesChart.setOption({
+                title: { text: 'Downloads im Zeitraum', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
+                grid: { left: 40, right: 8, top: 40, bottom: 40 },
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: function (ps) {
+                        const p = ps[0];
+                        return bucketLabel(series[p.dataIndex].bucket, granularity) + '<br/><b>' + fmtCount(p.value) + '</b>';
+                    }
+                },
+                xAxis: catAxis(series.map(function (s) { return bucketLabel(s.bucket, granularity); }), series.length > 10 ? 40 : 0),
                 yAxis: valAxis(),
-                series: [{ type: 'line', name: name, data: monthly.map(function (m) { return m.count; }), smooth: true, areaStyle: {}, itemStyle: { color: palette[0] } }]
+                series: [{ type: 'line', data: series.map(function (s) { return s.count; }), smooth: true, areaStyle: { opacity: .15 }, itemStyle: { color: accent } }]
             }, true);
         });
 
@@ -192,17 +361,63 @@
         breakdown.filter(function (b) { return b.id === id; }).forEach(function (b) {
             agg[b.format] = (agg[b.format] || 0) + b.count;
         });
-        const pieData = Object.keys(agg).map(function (k) { return { name: k, value: agg[k] }; });
         detailFormatChart.setOption({
             title: { text: 'Nach Format', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
             tooltip: { trigger: 'item' },
             legend: { bottom: 0, textStyle: { color: textColor } },
             color: palette,
-            series: [{ type: 'pie', radius: ['40%', '65%'], center: ['50%', '52%'], data: pieData, label: { color: textColor } }]
+            series: [{
+                type: 'pie', radius: ['40%', '65%'], center: ['50%', '52%'],
+                data: Object.keys(agg).map(function (k) { return { name: k, value: agg[k] }; }),
+                label: { color: textColor }
+            }]
         }, true);
-
-        document.getElementById('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+
+    // ---------- Main refresh ----------
+    function refresh() {
+        const range = currentRange();
+        currentParams = { from: range.from, to: range.to };
+        currentGranularity = range.granularity;
+        const prev = previousRange(range);
+        Promise.all([
+            api('/overview', currentParams),
+            api('/downloads/totals', currentParams),
+            api('/downloads', currentParams),
+            api('/downloads/series', Object.assign({ granularity: range.granularity }, currentParams)),
+            prev ? api('/overview', prev) : Promise.resolve(null)
+        ]).then(function (res) {
+            const overview = res[0], totals = res[1], series = res[3], prevOverview = res[4];
+            breakdown = res[2];
+            totals.forEach(function (t) { nameById[t.id] = t.name; });
+            renderPresets();
+            renderChips();
+            renderKpis(overview, prevOverview, range);
+            renderHero(series, range.granularity);
+            renderTableRange(range);
+            renderTable(totals);
+            renderDetail();
+        }).catch(function (e) {
+            console.error('Failed to load stats', e);
+        });
+    }
+
+    // ---------- Wiring ----------
+    document.querySelectorAll('#presets .preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            state.preset = btn.dataset.preset;
+            state.month = null;
+            state.week = null;
+            refresh();
+        });
+    });
+    document.getElementById('table-search').addEventListener('input', applySearch);
+    document.getElementById('detail-close').addEventListener('click', function () {
+        state.recording = null;
+        renderDetail();
+    });
+
+    refresh();
 })();
 |}
 </script>
