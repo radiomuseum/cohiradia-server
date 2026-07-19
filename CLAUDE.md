@@ -52,15 +52,17 @@ Use the Maven wrapper (`./mvnw`) from the repo root.
 # Build without tests
 ./mvnw clean install -DskipTests
 
-# Run all tests (unit tests live only in cohiradia-meta)
+# Run all tests: unit tests in cohiradia-meta, @QuarkusTest end-to-end tests in cohiradia-server
+# (the server tests boot the app once against synthetic data from TestDataResource)
 ./mvnw test
 
 # Run one module's tests
 ./mvnw -pl cohiradia-meta test
+./mvnw -pl cohiradia-server -am test
 
 # Run a single test class / method
 ./mvnw -pl cohiradia-meta test -Dtest=WavFilenameTest
-./mvnw -pl cohiradia-meta test -Dtest=SdrUnoHeadersTest#methodName
+./mvnw -pl cohiradia-server -am test -Dtest=FileEndpointsTest#wavMidRangeDeliversExactSlice
 
 # Run the server in Quarkus dev mode (live reload)
 ./mvnw -pl cohiradia-server quarkus:dev
@@ -75,8 +77,8 @@ Use the Maven wrapper (`./mvnw`) from the repo root.
 # (downloads the standalone Tailwind CLI once into scripts/.tailwind/, no Node needed)
 scripts/build-css.sh
 
-# End-to-end smoke test: boots the uber-jar with synthetic data in a temp dir and
-# checks file endpoints (HEAD/GET), download-stats recording, stats API and views
+# Smoke test against the packaged uber-jar (the JUnit e2e tests cover the same ground
+# in-process; this script additionally verifies the real deployment artifact)
 scripts/smoke-test.sh
 ```
 
