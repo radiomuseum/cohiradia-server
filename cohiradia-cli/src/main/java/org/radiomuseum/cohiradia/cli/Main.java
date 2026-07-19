@@ -28,6 +28,7 @@ public class Main implements QuarkusApplication {
             YAMLValidatorCommand.class,
             YAMLCreateCommand.class,
             YAMLIdWriterCommand.class,
+            YAMLUriToWavCommand.class,
             YAMLExcelCommand.class,
 
             CommandLine.HelpCommand.class}, description = "Cohiradia Command Line Tool")

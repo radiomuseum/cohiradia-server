@@ -1,8 +1,11 @@
 package org.radiomuseum.cohiradia.meta.descriptor;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.text.NumberFormat;
@@ -11,8 +14,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+// No-arg + private all-args constructor (MetaData pattern): Jackson must be able to deserialize
+// without the parameter-names module, which the CLI runtime does not ship.
 @Builder
 @Data
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Accessors(fluent = true)
 public class RecordingDescriptor {
 
