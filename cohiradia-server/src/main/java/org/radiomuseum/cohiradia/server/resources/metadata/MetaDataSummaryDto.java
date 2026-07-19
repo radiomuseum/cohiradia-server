@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.resources;
+package org.radiomuseum.cohiradia.server.resources.metadata;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.xml.bind.annotation.XmlRootElement;

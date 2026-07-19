@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.resources;
+package org.radiomuseum.cohiradia.server.resources.stats;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.xml.bind.annotation.XmlRootElement;
@@ -10,11 +10,10 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(fluent = true)
 @XmlRootElement
-public class SeriesPointDto {
+public class MonthlyCountDto {
 
-    /** Bucket label: day {@code yyyy-MM-dd}, ISO week {@code yyyy-Www} or month {@code yyyy-MM}. */
-    @JsonProperty(value = "bucket")
-    String bucket;
+    @JsonProperty(value = "month")
+    String month;
 
     @JsonProperty(value = "count")
     long count;

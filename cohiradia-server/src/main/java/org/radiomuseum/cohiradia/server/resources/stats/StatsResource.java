@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.resources;
+package org.radiomuseum.cohiradia.server.resources.stats;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;

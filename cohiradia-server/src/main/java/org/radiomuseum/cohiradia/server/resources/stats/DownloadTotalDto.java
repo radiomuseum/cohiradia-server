@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.resources;
+package org.radiomuseum.cohiradia.server.resources.stats;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.xml.bind.annotation.XmlRootElement;
@@ -10,12 +10,15 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(fluent = true)
 @XmlRootElement
-public class AttachmentDto {
+public class DownloadTotalDto {
+
+    @JsonProperty(value = "id")
+    int id;
 
     @JsonProperty(value = "name")
     String name;
 
-    @JsonProperty(value = "url")
-    String url;
+    @JsonProperty(value = "total")
+    long total;
 
 }
