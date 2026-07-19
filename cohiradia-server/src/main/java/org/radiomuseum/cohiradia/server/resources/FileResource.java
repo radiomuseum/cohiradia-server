@@ -2,10 +2,13 @@ package org.radiomuseum.cohiradia.server.resources;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HEAD;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -20,6 +23,7 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.Date;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -28,6 +32,9 @@ import java.util.zip.ZipOutputStream;
 public class FileResource {
 
     private static final int BUFFER_SIZE = 8192 * 1000;
+
+    /** Size of the RFCorder header that {@code /dat} strips from the start of every wav part. */
+    private static final int DAT_HEADER_BYTES = 216;
 
     @Inject
     MetadataCache cache;
@@ -39,9 +46,9 @@ public class FileResource {
     @Path("/wav/{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getWav(@PathParam("id") int id, @QueryParam("part") int part) {
-        var descriptor = cache.getDescriptor(id);
-        var recordingPart = descriptor.parts().get(part);
-        var file = new File(new File(descriptor.basePath()), recordingPart.name());
+        var descriptor = requireDescriptor(id);
+        var recordingPart = requirePart(descriptor, part);
+        var file = requireFile(descriptor, recordingPart.name());
 
         StreamingOutput stream = output -> {
             try (var src = new BufferedInputStream(
@@ -53,7 +60,25 @@ public class FileResource {
         };
 
         return Response.ok(stream)
+                .header(HttpHeaders.CONTENT_LENGTH, file.length())
+                .lastModified(new Date(file.lastModified()))
                 .header("Content-Disposition", attachment(recordingPart.name()))
+                .build();
+    }
+
+    /** Same headers as {@link #getWav} — exact size and mtime of the part file — without the body. */
+    @HEAD
+    @Path("/wav/{id}")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    public Response headWav(@PathParam("id") int id, @QueryParam("part") int part) {
+        var descriptor = requireDescriptor(id);
+        var recordingPart = requirePart(descriptor, part);
+        var file = requireFile(descriptor, recordingPart.name());
+        return Response.ok()
+                .header(HttpHeaders.CONTENT_LENGTH, file.length())
+                .lastModified(new Date(file.lastModified()))
+                .header("Content-Disposition", attachment(recordingPart.name()))
+                .type(MediaType.APPLICATION_OCTET_STREAM)
                 .build();
     }
 
@@ -61,7 +86,7 @@ public class FileResource {
     @Path("/wavzip/{id}")
     @Produces("application/zip")
     public Response getWavZip(@PathParam("id") int id) {
-        var descriptor = cache.getDescriptor(id);
+        var descriptor = requireDescriptor(id);
 
         StreamingOutput stream = output -> {
             try (var out = new ZipOutputStream(output)) {
@@ -80,7 +105,26 @@ public class FileResource {
         };
 
         return Response.ok(stream)
+                .lastModified(lastModified(descriptor))
                 .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".zip"))
+                .build();
+    }
+
+    /**
+     * Headers of {@link #getWavZip} without the body. No Content-Length: the zip is generated on
+     * the fly (deflate framing, entry headers, central directory), so its exact size is unknown
+     * until streamed — and a wrong Content-Length would corrupt downloads.
+     */
+    @HEAD
+    @Path("/wavzip/{id}")
+    @Produces("application/zip")
+    public Response headWavZip(@PathParam("id") int id) {
+        var descriptor = requireDescriptor(id);
+        requireAllParts(descriptor);
+        return Response.ok()
+                .lastModified(lastModified(descriptor))
+                .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".zip"))
+                .type("application/zip")
                 .build();
     }
 
@@ -88,14 +132,14 @@ public class FileResource {
     @Path("/dat/{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getDat(@PathParam("id") int id) {
-        var descriptor = cache.getDescriptor(id);
+        var descriptor = requireDescriptor(id);
 
         StreamingOutput stream = output -> {
             for (var part : descriptor.parts()) {
                 try (var src = new BufferedInputStream(
                         Files.newInputStream(partFile(descriptor, part.name()).toPath(), StandardOpenOption.READ), BUFFER_SIZE)) {
                     // Skip Header
-                    src.skipNBytes(216);
+                    src.skipNBytes(DAT_HEADER_BYTES);
                     IOUtils.copy(src, output);
                 }
             }
@@ -104,8 +148,70 @@ public class FileResource {
         };
 
         return Response.ok(stream)
+                .header(HttpHeaders.CONTENT_LENGTH, datContentLength(descriptor))
+                .lastModified(lastModified(descriptor))
                 .header("Content-Disposition", attachment(DatFilename.generate(descriptor)))
                 .build();
+    }
+
+    /** Same headers as {@link #getDat} — exact concatenated size after header stripping — without the body. */
+    @HEAD
+    @Path("/dat/{id}")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    public Response headDat(@PathParam("id") int id) {
+        var descriptor = requireDescriptor(id);
+        requireAllParts(descriptor);
+        return Response.ok()
+                .header(HttpHeaders.CONTENT_LENGTH, datContentLength(descriptor))
+                .lastModified(lastModified(descriptor))
+                .header("Content-Disposition", attachment(DatFilename.generate(descriptor)))
+                .type(MediaType.APPLICATION_OCTET_STREAM)
+                .build();
+    }
+
+    /** Descriptor for the id or 404 (instead of an NPE turning into a 500). */
+    private RecordingDescriptor requireDescriptor(int id) {
+        var descriptor = cache.getDescriptor(id);
+        if (descriptor == null) {
+            throw new NotFoundException("Unknown recording: " + id);
+        }
+        return descriptor;
+    }
+
+    /** Part descriptor for the index or 404. */
+    private static RecordingPartDescriptor requirePart(RecordingDescriptor descriptor, int part) {
+        if (part < 0 || part >= descriptor.parts().size()) {
+            throw new NotFoundException("Unknown part %d of recording %d".formatted(part, descriptor.id()));
+        }
+        return descriptor.parts().get(part);
+    }
+
+    /** Part file that exists on disk, or 404. */
+    private static File requireFile(RecordingDescriptor descriptor, String name) {
+        var file = partFile(descriptor, name);
+        if (!file.isFile()) {
+            throw new NotFoundException("Missing part file: " + name);
+        }
+        return file;
+    }
+
+    /** All part files of the recording, each verified to exist on disk. */
+    private static void requireAllParts(RecordingDescriptor descriptor) {
+        descriptor.parts().forEach(part -> requireFile(descriptor, part.name()));
+    }
+
+    /** Exact number of bytes {@code /dat} delivers: all part files minus the stripped headers. */
+    private static long datContentLength(RecordingDescriptor descriptor) {
+        return descriptor.parts().stream()
+                .mapToLong(part -> requireFile(descriptor, part.name()).length() - DAT_HEADER_BYTES)
+                .sum();
+    }
+
+    /** Newest mtime across all part files of the recording. */
+    private static Date lastModified(RecordingDescriptor descriptor) {
+        return new Date(descriptor.parts().stream()
+                .mapToLong(part -> partFile(descriptor, part.name()).lastModified())
+                .max().orElse(0L));
     }
 
     private static File partFile(RecordingDescriptor descriptor, String name) {
