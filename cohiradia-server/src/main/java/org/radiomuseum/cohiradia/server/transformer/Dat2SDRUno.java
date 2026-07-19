@@ -39,7 +39,7 @@ public class Dat2SDRUno {
     /**
      * 4GB - SDRUno Header
      */
-    private final static long MAX_WAV_SIZE = 4 * 1024L * 1024L * 1024L - 216;
+    private final static long MAX_WAV_SIZE = 2 * 1024L * 1024L * 1024L - 216;
 
     @Inject
     ApplicationConfiguration config;
