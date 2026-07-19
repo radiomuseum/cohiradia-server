@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.repositories;
+package org.radiomuseum.cohiradia.server.services;
 
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -7,6 +7,7 @@ import org.eclipse.microprofile.context.ManagedExecutor;
 import org.radiomuseum.cohiradia.meta.descriptor.DescriptorRepository;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.utils.FileChecksums;
+import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.io.File;
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.resources;
+package org.radiomuseum.cohiradia.server.resources.files;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
