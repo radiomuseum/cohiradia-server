@@ -34,4 +34,13 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.public.base-url", defaultValue = "https://cohiradia.radiomuseum.org")
     String publicBaseUrl;
 
+    /**
+     * Shared secret for the {@code /api/admin} endpoints (sent as {@code X-Admin-Token} header).
+     * Empty (the default) means fail-closed: every admin request is rejected until a token is
+     * configured.
+     */
+    @Inject
+    @ConfigProperty(name = "rmorg.admin.token", defaultValue = "")
+    String adminToken;
+
 }

@@ -107,7 +107,8 @@ class ZipEndpointTest {
         var unindexed = "/files/zip/" + UNINDEXED_RECORDING_ID;
         get(unindexed).then().statusCode(404);
 
-        post("/api/metadata/index-checksums").then().statusCode(202);
+        given().header("X-Admin-Token", TestDataResource.ADMIN_TOKEN)
+                .post("/api/admin/index-checksums").then().statusCode(202);
         for (int i = 0; i < 100 && statusBody().contains("\"running\":true"); i++) {
             Thread.sleep(100);
         }
@@ -126,7 +127,8 @@ class ZipEndpointTest {
     }
 
     private static String statusBody() {
-        return get("/api/metadata/index-checksums").asString();
+        return given().header("X-Admin-Token", TestDataResource.ADMIN_TOKEN)
+                .get("/api/admin/index-checksums").asString();
     }
 
     @SneakyThrows

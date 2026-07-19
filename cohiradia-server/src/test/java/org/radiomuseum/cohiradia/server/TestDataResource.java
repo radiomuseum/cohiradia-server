@@ -22,6 +22,8 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
     public static final int RECORDING_ID = 100;
     public static final int UNINDEXED_RECORDING_ID = 200;
     public static final int PART_SIZE = 1000;
+    /** Shared secret expected by the /api/admin endpoints in tests. */
+    public static final String ADMIN_TOKEN = "test-admin-token";
     /** RFCorder header bytes stripped from each part by the dat endpoint. */
     public static final int DAT_HEADER_BYTES = 216;
 
@@ -102,7 +104,8 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                 "rmorg.meta.base", meta.toString(),
                 "rmorg.descriptor.base", desc.getParent().toString(),
                 "rmorg.storage.base", store.toString(),
-                "rmorg.stats.log", statsLog.toString());
+                "rmorg.stats.log", statsLog.toString(),
+                "rmorg.admin.token", ADMIN_TOKEN);
     }
 
     @SneakyThrows
