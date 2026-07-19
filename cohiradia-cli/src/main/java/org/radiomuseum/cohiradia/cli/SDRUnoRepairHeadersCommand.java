@@ -2,13 +2,15 @@ package org.radiomuseum.cohiradia.cli;
 
 import com.github.tomaslanger.chalk.Chalk;
 import org.radiomuseum.cohiradia.meta.sdruno.SdrUnoHeaders;
-import org.radiomuseum.cohiradia.meta.wav.HeaderUtils;
+
+import org.radiomuseum.cohiradia.meta.utils.ByteUtils;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Parameters;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +23,11 @@ import java.util.concurrent.Callable;
  * Checks the RIFF and data chunk sizes of SDRUno wav headers against the actual file size and
  * repairs them. Historic files written before the createHeader fix carry a RIFF size that is
  * 8 bytes too small (the data chunk header was missing from the sum).
+ *
+ * <p>Repairs are surgical: only the two 4-byte size fields are written in place. The header is
+ * deliberately NOT re-serialized as a whole ({@code HeaderUtils.replaceHeader}) — a full rewrite
+ * would silently normalize fields the parser does not round-trip byte-exactly (recomputed
+ * day-of-week, trimmed/charset-decoded nextfilename), touching more than this tool promises.
  */
 @Command(name = "sdruno-repair-headers", mixinStandardHelpOptions = true, version = "1.0",
         description = "Check SDRUno wav header sizes against the file size and repair them.")
@@ -78,9 +85,7 @@ class SDRUnoRepairHeadersCommand implements Callable<Integer> {
                 var label = dryRun ? "REPAIR? " : "REPAIR  ";
                 System.out.println(Chalk.on(label).yellow().bold().toString() + file + "  [" + String.join(", ", issues) + "]");
                 if (!dryRun) {
-                    headers.riff().filesize(expectedRiffSize);
-                    headers.data().fileSize(expectedDataSize);
-                    HeaderUtils.replaceHeader(headers, file);
+                    patchSizeFields(file, expectedRiffSize, expectedDataSize);
                 }
             } catch (RuntimeException | IOException e) {
                 errors++;
@@ -91,6 +96,21 @@ class SDRUnoRepairHeadersCommand implements Callable<Integer> {
         System.out.println();
         System.out.printf("%d ok, %d %s, %d errors%n", ok, repair, dryRun ? "would repair" : "repaired", errors);
         return errors > 0 ? 1 : 0;
+    }
+
+    /** Offset of the 4-byte RIFF chunk size (directly after "RIFF"). */
+    private static final int RIFF_SIZE_OFFSET = 4;
+    /** Offset of the 4-byte data chunk size (data chunk header at 208, after its "data" tag). */
+    private static final int DATA_SIZE_OFFSET = SdrUnoHeaders.HEADER_SIZE - 8 + 4;
+
+    /** Writes exactly the two little-endian DWORD size fields in place; no other byte is touched. */
+    private static void patchSizeFields(File file, long riffSize, long dataSize) throws IOException {
+        try (var raf = new RandomAccessFile(file, "rw")) {
+            raf.seek(RIFF_SIZE_OFFSET);
+            raf.write(ByteUtils.longToBytes(riffSize));
+            raf.seek(DATA_SIZE_OFFSET);
+            raf.write(ByteUtils.longToBytes(dataSize));
+        }
     }
 
     private List<File> wavFiles() throws IOException {
