@@ -74,6 +74,10 @@ Use the Maven wrapper (`./mvnw`) from the repo root.
 # Rebuild the committed Tailwind CSS after changing utility classes in Qute templates
 # (downloads the standalone Tailwind CLI once into scripts/.tailwind/, no Node needed)
 scripts/build-css.sh
+
+# End-to-end smoke test: boots the uber-jar with synthetic data in a temp dir and
+# checks file endpoints (HEAD/GET), download-stats recording, stats API and views
+scripts/smoke-test.sh
 ```
 
 Docker: `Dockerfile` builds and packages the **CLI** native runner (despite the name); `Dockerfile.cli` builds the CLI standalone. Both use the Quarkus native-image builder image.
