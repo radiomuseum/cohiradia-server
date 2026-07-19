@@ -27,6 +27,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.Date;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -273,27 +275,35 @@ public class FileResource {
         var descriptor = requireDescriptor(id);
         requireAllParts(descriptor);
 
-        var xml = new StringBuilder();
-        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        xml.append("<metalink xmlns=\"urn:ietf:params:xml:ns:metalink\">\n");
-        xml.append("  <generator>cohiradia-server</generator>\n");
         var parts = descriptor.parts();
-        for (int i = 0; i < parts.size(); i++) {
-            var part = parts.get(i);
-            var url = "%s/files/wav/%d?part=%d".formatted(config.publicBaseUrl(), id, i);
-            xml.append("  <file name=\"").append(escapeXml(part.name())).append("\">\n");
-            xml.append("    <size>").append(partFile(descriptor, part.name()).length()).append("</size>\n");
-            if (part.sha256() != null && !part.sha256().isBlank()) {
-                xml.append("    <hash type=\"sha-256\">").append(part.sha256()).append("</hash>\n");
-            }
-            xml.append("    <url priority=\"1\">").append(escapeXml(url)).append("</url>\n");
-            xml.append("  </file>\n");
-        }
-        xml.append("</metalink>\n");
+        var files = IntStream.range(0, parts.size())
+                .mapToObj(i -> metalinkFile(descriptor, parts.get(i),
+                        "%s/files/wav/%d?part=%d".formatted(config.publicBaseUrl(), id, i)))
+                .collect(Collectors.joining("\n"))
+                .indent(2);
+        var xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <metalink xmlns="urn:ietf:params:xml:ns:metalink">
+                  <generator>cohiradia-server</generator>
+                %s</metalink>
+                """.formatted(files);
 
-        return Response.ok(xml.toString())
+        return Response.ok(xml)
                 .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".meta4"))
                 .build();
+    }
+
+    /** One RFC 5854 file entry; the hash line is only present once the part is indexed. */
+    private String metalinkFile(RecordingDescriptor descriptor, RecordingPartDescriptor part, String url) {
+        var hash = part.sha256() == null || part.sha256().isBlank()
+                ? ""
+                : "\n  <hash type=\"sha-256\">%s</hash>".formatted(part.sha256());
+        return """
+                <file name="%s">
+                  <size>%d</size>%s
+                  <url priority="1">%s</url>
+                </file>""".formatted(
+                escapeXml(part.name()), partFile(descriptor, part.name()).length(), hash, escapeXml(url));
     }
 
     private static String escapeXml(String value) {
