@@ -76,6 +76,22 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                 PART_SIZE, checksums0.crc32(), checksums0.sha256(), part0.toFile().lastModified(), PART_SIZE,
                 PART_SIZE, checksums1.crc32(), checksums1.sha256(), part1.toFile().lastModified(), PART_SIZE));
 
+        // Minimal metadata for recording 100 so the detail view (title, PathUtil) renders in tests.
+        Files.writeString(meta.resolve("recording100.yaml"), """
+                id: %d
+                uri: recording100.dat
+                recording-date: 2025-05-01T10:00:00+01:00
+                duration: 1
+                band: MW
+                frequency-unit: kHz
+                frequency-low: 100.0
+                frequency-high: 200.0
+                encoding: int16
+                center-frequency: 128.2
+                bandwidth: 200.0
+                content: "Test Recording 100"
+                """.formatted(RECORDING_ID));
+
         writeRandomFile(data200.resolve("only.wav"), random);
         Files.writeString(desc200.resolve("descriptor.yaml"), """
                 id: %d

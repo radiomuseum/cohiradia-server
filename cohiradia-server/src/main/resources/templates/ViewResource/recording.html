@@ -26,7 +26,12 @@
 <div class="card">
     {#for part in descriptor.parts()}
     <a class="download" href="/files/wav/{name}?part={descriptor.parts().indexOf(part)}">
-        <span class="download-name">{part.name()}</span>
+        <span class="min-w-0">
+            <span class="download-name">{part.name()}</span>
+            {#if part.sha256}
+            <code class="mt-1 block break-all font-mono text-xs text-muted">sha256: {part.sha256}</code>
+            {/if}
+        </span>
         <span class="download-size">{part.sizeAsGB()} GB</span>
     </a>
     {/for}

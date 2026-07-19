@@ -31,4 +31,14 @@ class ViewsTest {
     void recordingsListRenders() {
         get("/view2/recordings/").then().statusCode(200);
     }
+
+    /** The download rows show the indexed SHA-256 of each part so users can verify their files. */
+    @Test
+    void recordingDetailShowsPartChecksums() throws Exception {
+        var expectedSha = org.radiomuseum.cohiradia.meta.utils.FileChecksums
+                .compute(TestDataResource.part0).sha256();
+        get("/view2/recordings/" + TestDataResource.RECORDING_ID).then()
+                .statusCode(200)
+                .body(Matchers.containsString("sha256: " + expectedSha));
+    }
 }
