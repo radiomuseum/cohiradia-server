@@ -27,6 +27,7 @@ public class Main implements QuarkusApplication {
             SDRUnoRepairHeadersCommand.class,
             SDRUnoRepairTimesCommand.class,
             SDRUnoVerifySeriesCommand.class,
+            SDRUnoSplitCommand.class,
             YAMLValidatorCommand.class,
             YAMLCreateCommand.class,
             YAMLIdWriterCommand.class,
