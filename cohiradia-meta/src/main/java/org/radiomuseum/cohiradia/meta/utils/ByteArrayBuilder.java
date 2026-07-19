@@ -87,6 +87,13 @@ public class ByteArrayBuilder {
      */
     @Synchronized
     public ByteArrayBuilder append(ZonedDateTime value) {
+        if (value == null) {
+            // Unknown/corrupt time (lenient auxi parsing) — serialize as zeroed SYSTEMTIME.
+            for (int i = 0; i < 8; i++) {
+                append((short) 0);
+            }
+            return this;
+        }
         var utc = value.withZoneSameInstant(ZoneOffset.UTC);
         append((short) utc.getYear());
         append((short) utc.getMonth().getValue());

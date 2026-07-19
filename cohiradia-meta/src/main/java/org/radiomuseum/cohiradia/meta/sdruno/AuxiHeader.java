@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import org.radiomuseum.cohiradia.meta.utils.ByteArrayBuilder;
 import org.radiomuseum.cohiradia.meta.utils.ByteUtils;
 
+import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
@@ -53,20 +54,8 @@ public class AuxiHeader {
         return AuxiHeader.builder()
                 .chunkId(new String(Arrays.copyOfRange(auxiHeader, 0, 4)))
                 .chunkSize(ByteUtils.bytesToUint(auxiHeader, 4))
-                .startTime(ZonedDateTime.of(ByteUtils.bytesToShort(auxiHeader, 8),
-                        ByteUtils.bytesToShort(auxiHeader, 10),
-                        ByteUtils.bytesToShort(auxiHeader, 14),
-                        ByteUtils.bytesToShort(auxiHeader, 16),
-                        ByteUtils.bytesToShort(auxiHeader, 18),
-                        ByteUtils.bytesToShort(auxiHeader, 20),
-                        (int) ByteUtils.bytesToShort(auxiHeader, 22) * 1_000_000, ZoneId.of("UTC")))
-                .stopTime(ZonedDateTime.of(ByteUtils.bytesToShort(auxiHeader, 24),
-                        ByteUtils.bytesToShort(auxiHeader, 26),
-                        ByteUtils.bytesToShort(auxiHeader, 30),
-                        ByteUtils.bytesToShort(auxiHeader, 32),
-                        ByteUtils.bytesToShort(auxiHeader, 34),
-                        ByteUtils.bytesToShort(auxiHeader, 36),
-                        (int) ByteUtils.bytesToShort(auxiHeader, 38) * 1_000_000, ZoneId.of("UTC")))
+                .startTime(parseSystemTime(auxiHeader, 8))
+                .stopTime(parseSystemTime(auxiHeader, 24))
                 .centerFreq(ByteUtils.bytesToUint(auxiHeader, 40))
                 .adFrequency(ByteUtils.bytesToUint(auxiHeader, 44))
                 .ifFrequency(ByteUtils.bytesToUint(auxiHeader, 48))
@@ -78,6 +67,27 @@ public class AuxiHeader {
                 .unused5(ByteUtils.bytesToUint(auxiHeader, 72))
                 .nextfilename(new String(Arrays.copyOfRange(auxiHeader, 76, 76 + 96)).trim())
                 .build();
+    }
+
+    /**
+     * Windows SYSTEMTIME (UTC): year, month, day-of-week (ignored), day, hour, minute, second,
+     * milliseconds as shorts. Returns null for zeroed or corrupt values (real archive files exist
+     * with day = 0) instead of throwing — callers decide how to handle missing times, and repair
+     * tooling must be able to open such files in the first place.
+     */
+    private static ZonedDateTime parseSystemTime(byte[] header, int offset) {
+        try {
+            return ZonedDateTime.of(
+                    ByteUtils.bytesToShort(header, offset),
+                    ByteUtils.bytesToShort(header, offset + 2),
+                    ByteUtils.bytesToShort(header, offset + 6),
+                    ByteUtils.bytesToShort(header, offset + 8),
+                    ByteUtils.bytesToShort(header, offset + 10),
+                    ByteUtils.bytesToShort(header, offset + 12),
+                    (int) ByteUtils.bytesToShort(header, offset + 14) * 1_000_000, ZoneId.of("UTC"));
+        } catch (DateTimeException e) {
+            return null;
+        }
     }
 
     public byte[] toByteArray() {

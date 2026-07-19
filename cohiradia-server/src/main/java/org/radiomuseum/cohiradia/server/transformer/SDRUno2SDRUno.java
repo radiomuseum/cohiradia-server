@@ -168,6 +168,11 @@ public class SDRUno2SDRUno {
     }
 
     private RecordingPartDescriptor createPartDescriptor(File wavFile, AuxiHeader auxiHeader) {
+        if (auxiHeader.startTime() == null || auxiHeader.stopTime() == null) {
+            throw new IllegalStateException(
+                    "Invalid auxi start/stop time in [%s] — repair with 'sdruno-repair-times' first."
+                            .formatted(wavFile.getName()));
+        }
         var duration = Duration.between(auxiHeader.startTime(), auxiHeader.stopTime());
         return RecordingPartDescriptor.builder()
                 .name(wavFile.getName())

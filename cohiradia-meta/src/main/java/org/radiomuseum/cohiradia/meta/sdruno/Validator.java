@@ -34,7 +34,11 @@ public class Validator {
         //check(failures, "fmt.nSamplesPerSec", fmt.nSamplesPerSec(), 0);
         check(failures, "fmt.nAvgBytesPerSec", fmt.nAvgBytesPerSec(), fmt.nSamplesPerSec() * 4L);
 
-        if (yamlMetadata != null && yamlMetadata.exists()) {
+        if (auxi.startTime() == null || auxi.stopTime() == null) {
+            check(failures, "auxi.times", "invalid (zeroed or corrupt SYSTEMTIME)", "valid start/stop time");
+        }
+
+        if (yamlMetadata != null && yamlMetadata.exists() && auxi.startTime() != null && auxi.stopTime() != null) {
             var metaData = new YamlRepository().read(yamlMetadata);
             check(failures, "auxi.centerFrequency", auxi.centerFreq(), metaData.centerFrequencyAsHz());
             // Compare instants, not toString(): the same point in time rendered in different zones

@@ -43,7 +43,7 @@ The server reads these config properties (see `ApplicationConfiguration`); they 
 ## CLI
 
 Entry point `Main` (`@QuarkusMain`) wires Picocli subcommands under the `cohiradia-cli` parent command, using `RunAll` execution. Subcommands (Picocli `name=`):
-`sdruno-cleanup-filenames`, `sdruno-delete-next-filename`, `sdruno-repair-headers` (checks/fixes RIFF & data sizes against the file size; `--dry-run`, `--recursive`, preserves file timestamps), `sdruno-update`, `view`, `validate`, `yaml-create`, `yaml-validate`, `yaml-uri-to-wav` (migrates metadata uris from .dat to the first wav part from the descriptor; surgical single-line edit, `--dry-run`), `yaml-excel-export`. Excel export uses Apache POI (`cli/template/`).
+`sdruno-cleanup-filenames`, `sdruno-delete-next-filename`, `sdruno-repair-headers` (checks/fixes RIFF & data sizes against the file size; `--dry-run`, `--recursive`, preserves file timestamps), `sdruno-repair-times` (reconstructs corrupt auxi start/stop times from the filename timestamp + payload duration; same flags/timestamp behavior), `sdruno-update`, `view`, `validate`, `yaml-create`, `yaml-validate`, `yaml-uri-to-wav` (migrates metadata uris from .dat to the first wav part from the descriptor; surgical single-line edit, `--dry-run`), `yaml-excel-export`. Excel export uses Apache POI (`cli/template/`).
 
 ## Common commands
 
