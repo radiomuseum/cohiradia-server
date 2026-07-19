@@ -40,7 +40,17 @@ record ByteRange(long start, long end, long total) {
      *                                 the range is syntactically valid but lies outside the resource
      */
     static ByteRange resolve(String rangeHeader, String ifRangeHeader, long total, long lastModifiedMillis) {
-        if (rangeHeader == null || !lastModifiedMatches(ifRangeHeader, lastModifiedMillis)) {
+        return resolve(rangeHeader, ifRangeHeader, total, lastModifiedMillis, null);
+    }
+
+    /**
+     * Like {@link #resolve(String, String, long, long)}, additionally accepting a strong entity
+     * tag (with quotes) as {@code If-Range} validator — used by resources whose identity is richer
+     * than a file mtime (e.g. the virtual zip).
+     */
+    static ByteRange resolve(String rangeHeader, String ifRangeHeader, long total, long lastModifiedMillis,
+                             String etag) {
+        if (rangeHeader == null || !ifRangeMatches(ifRangeHeader, lastModifiedMillis, etag)) {
             return null;
         }
         var matcher = SINGLE_RANGE.matcher(rangeHeader.trim());
@@ -85,17 +95,23 @@ record ByteRange(long start, long end, long total) {
     }
 
     /**
-     * True when there is no {@code If-Range} condition or its validator matches the resource's
-     * Last-Modified (second precision). ETag validators are never emitted by the file endpoints, so
-     * any unparseable value counts as mismatch and forces a full response.
+     * True when there is no {@code If-Range} condition or its validator matches: an entity-tag
+     * value (starts with a quote or {@code W/}) is strong-compared against {@code etag}, anything
+     * else is parsed as HTTP date and compared to Last-Modified (second precision). Unparseable or
+     * unmatched validators count as mismatch and force a full response — the safe fallback.
      */
-    private static boolean lastModifiedMatches(String ifRangeHeader, long lastModifiedMillis) {
+    private static boolean ifRangeMatches(String ifRangeHeader, long lastModifiedMillis, String etag) {
         if (ifRangeHeader == null || ifRangeHeader.isBlank()) {
             return true;
         }
+        var validator = ifRangeHeader.trim();
+        if (validator.startsWith("\"") || validator.startsWith("W/")) {
+            // Weak tags (W/) never allow a range resume; strong comparison is byte equality.
+            return etag != null && validator.equals(etag);
+        }
         try {
-            var validator = ZonedDateTime.parse(ifRangeHeader.trim(), DateTimeFormatter.RFC_1123_DATE_TIME);
-            return validator.toEpochSecond() == lastModifiedMillis / 1000;
+            var date = ZonedDateTime.parse(validator, DateTimeFormatter.RFC_1123_DATE_TIME);
+            return date.toEpochSecond() == lastModifiedMillis / 1000;
         } catch (Exception e) {
             return false;
         }

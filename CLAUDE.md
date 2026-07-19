@@ -12,6 +12,7 @@ Cohiradia serves archived SDR (software-defined radio) recordings for the Radiom
   - `yaml/MetaData` — curated recording metadata (frequency, band, encoding, radio stations), read/written as YAML/JSON via `YamlRepository`.
   - `descriptor/RecordingDescriptor` + `RecordingPartDescriptor` — describes an on-disk recording split into parts; read from a `descriptor.yaml` in each recording directory (`DescriptorRepositoryImpl`).
   - `sdruno/` — parsers for SDRuno WAV header chunks (`RiffHeader`, `FmtHeader`, `DataHeader`, `AuxiHeader`, aggregated by `SdrUnoHeaders`) and a `Validator` that cross-checks header values against file size and YAML metadata.
+  - `zip/VirtualZip` — deterministic store-only ZIP of a recording whose byte layout is precomputed from indexed part checksums (`crc32`/`sha256`/`mtime-epoch-ms`/`file-size-bytes` on `RecordingPartDescriptor`); serves arbitrary byte ranges without materializing the archive. Spec: `plans/spezifikation-download-system_1.md`.
   - `wav/`, `dat/` — filename conventions (`WavFilename`, `DatFilename`) and serialization helpers.
   - `utils/` — byte-level helpers (`ByteUtils`, `ByteArrayBuilder`) and `JacksonFactory` (shared YAML/JSON mappers).
   - `lts/` — long-term storage abstraction (`Storage`/`Bucket`); `StorageImpl` is currently a stub.
@@ -23,7 +24,8 @@ Dependency direction: `server` and `cli` both depend on `meta`; `meta` depends o
 ## Server architecture
 
 - `MetadataCache` (`@ApplicationScoped`, `@Startup`) — loads all `MetaData` (by id) and `RecordingDescriptor` (by id and by path) into in-memory `ConcurrentHashMap`s at boot. This is the central lookup used by every resource/servlet. Call `reload()` after files change on disk.
-- `MetaDataResource` (`/api/metadata`) — JSON API listing metadata and triggering ops: `/pull` (git pull the metadata repo), `/reload` (rebuild cache), `/import` (async transform of recordings via `TransformerFacade`).
+- `MetaDataResource` (`/api/metadata`) — JSON API listing metadata and triggering ops: `/pull` (git pull the metadata repo), `/reload` (rebuild cache), `/import` (async transform of recordings via `TransformerFacade`), `/index-checksums` (async `ChecksumIndexService`: hashes all parts incrementally and persists checksums into the descriptor files — prerequisite for `/files/zip`).
+- Download endpoints (`FileResource`, `/files/*`): `wav` (single part, Range/resume), `dat` (concatenated parts, Range/resume), `wavzip` (legacy on-the-fly zip, NOT resumable, kept unchanged), `zip` (resumable virtual zip via `VirtualZip`, strong ETag + Range/If-Range; 404 until the recording's checksums are indexed). `Dat2SDRUno` computes part checksums for free while transforming.
 - `GitRepository` — wraps JGit to pull the metadata git repository (the parent dir of `rmorg.meta.base`).
 - `TransformerFacade` — dispatches on the metadata `uri` extension: `.wav` → `SDRUno2SDRUno`, `.dat` → `Dat2SDRUno`.
 - `ViewResource` (`/view2/recordings`) — Qute-templated HTML views. Templates use type-safe `@CheckedTemplate` and live in `src/main/resources/templates/ViewResource/`.

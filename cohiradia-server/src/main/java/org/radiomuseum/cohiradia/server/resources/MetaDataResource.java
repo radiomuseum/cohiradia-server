@@ -14,6 +14,7 @@ import org.eclipse.microprofile.context.ManagedExecutor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.meta.yaml.YamlRepository;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.repositories.ChecksumIndexService;
 import org.radiomuseum.cohiradia.server.repositories.GitRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 import org.radiomuseum.cohiradia.server.transformer.TransformerFacade;
@@ -42,6 +43,9 @@ public class MetaDataResource {
 
     @Inject
     TransformerFacade transformer;
+
+    @Inject
+    ChecksumIndexService checksumIndex;
 
     @GET
     public Response getMetaDataList() {
@@ -104,6 +108,26 @@ public class MetaDataResource {
             }
         }
         return Response.ok().build();
+    }
+
+    /**
+     * Starts the asynchronous checksum indexing run (CRC-32/SHA-256 per part, persisted into the
+     * descriptor files) that unlocks resumable zip downloads. 202 when started, 409 when a run is
+     * already in flight. Progress via {@code GET /index-checksums} and the server log.
+     */
+    @POST
+    @Path("/index-checksums")
+    public Response indexChecksums() {
+        return checksumIndex.start()
+                ? Response.accepted().entity("{\"status\":\"started\"}").build()
+                : Response.status(Response.Status.CONFLICT).entity("{\"status\":\"already running\"}").build();
+    }
+
+    @GET
+    @Path("/index-checksums")
+    public Response indexChecksumsStatus() {
+        return Response.ok("{\"running\":%s,\"lastResult\":\"%s\"}"
+                .formatted(checksumIndex.isRunning(), checksumIndex.lastResult())).build();
     }
 
     @GET

@@ -31,6 +31,7 @@ public class MetadataCache {
     private final ConcurrentMap<Integer, MetaData> cache = new ConcurrentHashMap<>();
     private final ConcurrentMap<Integer, RecordingDescriptor> dataDirs = new ConcurrentHashMap<>();
     private final ConcurrentMap<File, RecordingDescriptor> descriptors = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Integer, File> descriptorDirs = new ConcurrentHashMap<>();
     private final YamlRepository repository = new YamlRepository();
 
     @Startup
@@ -42,12 +43,14 @@ public class MetadataCache {
 
         dataDirs.clear();
         descriptors.clear();
+        descriptorDirs.clear();
         for (File path : Objects.requireNonNull(config.basePathDescriptor().listFiles())) {
             if (path.isDirectory()) {
                 try {
                     var descriptor = descriptorRepository.readDescriptorInPath(path);
                     dataDirs.put(descriptor.id(), descriptor);
                     descriptors.put(path, descriptor);
+                    descriptorDirs.put(descriptor.id(), path);
                 } catch (IOException e) {
                     Log.info("Descriptor not available.");
                 }
@@ -61,6 +64,11 @@ public class MetadataCache {
 
     public RecordingDescriptor getDescriptor(int id) {
         return dataDirs.get(id);
+    }
+
+    /** Directory the descriptor.yaml of this recording was loaded from (writers must reuse it). */
+    public File getDescriptorDir(int id) {
+        return descriptorDirs.get(id);
     }
 
     public Stream<MetaData> getAll() {

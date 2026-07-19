@@ -8,6 +8,7 @@ import org.radiomuseum.cohiradia.meta.descriptor.DescriptorRepository;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
 import org.radiomuseum.cohiradia.meta.sdruno.SdrUnoHeaders;
+import org.radiomuseum.cohiradia.meta.utils.FileChecksums;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.meta.yaml.YamlRepository;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
@@ -19,11 +20,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.security.DigestOutputStream;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Objects;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedOutputStream;
 
 import static io.quarkus.arc.ComponentsProvider.LOG;
 import static java.nio.file.StandardOpenOption.WRITE;
@@ -92,21 +97,30 @@ public class Dat2SDRUno {
             long durationPart = partSize / 4 / (filename.samplesPerSec() / 1000);
             ZonedDateTime startOfPart = startTime.plus(timestampStart, ChronoUnit.MILLIS);
             ZonedDateTime endOfPart = startOfPart.plus(durationPart, ChronoUnit.MILLIS);
-            descriptor.parts()
-                    .add(RecordingPartDescriptor.builder()
-                            .size(partSize)
-                            .name(getFilenameForPart(parts, part, filename, startOfPart))
-                            .duration(durationPart)
-                            .startDate(startOfPart).build());
+            var partDescriptor = RecordingPartDescriptor.builder()
+                    .size(partSize)
+                    .name(getFilenameForPart(parts, part, filename, startOfPart))
+                    .duration(durationPart)
+                    .startDate(startOfPart).build();
+            descriptor.parts().add(partDescriptor);
             File partFile = new File(targetPath, Objects.requireNonNull(getFilenameForPart(parts, part, filename, startOfPart)));
             byte[] header = SdrUnoHeaders.createHeader(partSize, filename.centerFrequency(), filename.samplesPerSec(), getFilenameForPart(parts, part + 1, filename, endOfPart), startOfPart, endOfPart);
-            try (var os = new BufferedOutputStream(Files.newOutputStream(partFile.toPath(), StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE, WRITE), 8192 * 1000)) {
+            // CRC-32 and SHA-256 are computed while writing (they cover header + payload, i.e. the
+            // whole part file) — a free extra compared to re-reading gigabytes for indexing later.
+            var crc = new CRC32();
+            var sha = FileChecksums.sha256();
+            try (var os = new BufferedOutputStream(new DigestOutputStream(new CheckedOutputStream(
+                    Files.newOutputStream(partFile.toPath(), StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE, WRITE), crc), sha), 8192 * 1000)) {
                 os.write(header);
                 for (long i = 0; i < partSize; i++) {
                     os.write(is.read());
                 }
                 os.flush();
             }
+            partDescriptor.crc32(FileChecksums.crc32Hex(crc.getValue()))
+                    .sha256(HexFormat.of().formatHex(sha.digest()))
+                    .mtimeEpochMs(partFile.lastModified())
+                    .fileSizeBytes(partFile.length());
 
             repository.write(descriptor, descriptorFile);
         }

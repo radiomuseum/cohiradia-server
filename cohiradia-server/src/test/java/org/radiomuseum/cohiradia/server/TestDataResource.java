@@ -3,6 +3,7 @@ package org.radiomuseum.cohiradia.server;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import lombok.SneakyThrows;
 import org.apache.commons.io.FileUtils;
+import org.radiomuseum.cohiradia.meta.utils.FileChecksums;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,13 +11,16 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Boots the application against synthetic test data in a temp directory: one recording (id 100)
- * with two 1000-byte parts and a download-stats log seeded with fixed events for the time-bucket
- * assertions. The part bytes are generated with a fixed seed so content assertions are stable.
+ * Boots the application against synthetic test data in a temp directory: recording 100 with two
+ * 1000-byte parts (checksums indexed — ready for the virtual zip download), recording 200 with one
+ * part but WITHOUT checksums (exercises the not-indexed path and the async indexer), and a
+ * download-stats log seeded with fixed events for the time-bucket assertions. The part bytes are
+ * generated with a fixed seed so content assertions are stable.
  */
 public class TestDataResource implements QuarkusTestResourceLifecycleManager {
 
     public static final int RECORDING_ID = 100;
+    public static final int UNINDEXED_RECORDING_ID = 200;
     public static final int PART_SIZE = 1000;
     /** RFCorder header bytes stripped from each part by the dat endpoint. */
     public static final int DAT_HEADER_BYTES = 216;
@@ -34,12 +38,16 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
         root = Files.createTempDirectory("cohiradia-test");
         var meta = Files.createDirectories(root.resolve("meta"));
         var desc = Files.createDirectories(root.resolve("desc/rec100"));
+        var desc200 = Files.createDirectories(root.resolve("desc/rec200"));
         var data = Files.createDirectories(root.resolve("data"));
+        var data200 = Files.createDirectories(root.resolve("data200"));
         var store = Files.createDirectories(root.resolve("store"));
 
         var random = new Random(4711);
         part0 = writeRandomFile(data.resolve("part0.wav"), random);
         part1 = writeRandomFile(data.resolve("part1.wav"), random);
+        var checksums0 = FileChecksums.compute(part0);
+        var checksums1 = FileChecksums.compute(part1);
 
         Files.writeString(desc.resolve("descriptor.yaml"), """
                 id: %d
@@ -51,10 +59,33 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                   - name: "part0.wav"
                     size: %d
                     duration: 1000
+                    crc32: "%s"
+                    sha256: "%s"
+                    mtime-epoch-ms: %d
+                    file-size-bytes: %d
                   - name: "part1.wav"
                     size: %d
                     duration: 1000
-                """.formatted(RECORDING_ID, data, PART_SIZE, PART_SIZE));
+                    crc32: "%s"
+                    sha256: "%s"
+                    mtime-epoch-ms: %d
+                    file-size-bytes: %d
+                """.formatted(RECORDING_ID, data,
+                PART_SIZE, checksums0.crc32(), checksums0.sha256(), part0.toFile().lastModified(), PART_SIZE,
+                PART_SIZE, checksums1.crc32(), checksums1.sha256(), part1.toFile().lastModified(), PART_SIZE));
+
+        writeRandomFile(data200.resolve("only.wav"), random);
+        Files.writeString(desc200.resolve("descriptor.yaml"), """
+                id: %d
+                name: "UNINDEXED"
+                center-frequency: 1000000
+                sample-rate: 2000000
+                base-path: "%s"
+                parts:
+                  - name: "only.wav"
+                    size: %d
+                    duration: 1000
+                """.formatted(UNINDEXED_RECORDING_ID, data200, PART_SIZE));
 
         // Fixed events: 2025-10 stays empty (gap filling) and the last-of-October UTC event must
         // land in November/W44 when bucketed in Europe/Zurich.

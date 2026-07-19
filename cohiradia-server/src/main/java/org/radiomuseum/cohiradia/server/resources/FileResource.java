@@ -17,6 +17,7 @@ import org.apache.commons.io.IOUtils;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
+import org.radiomuseum.cohiradia.meta.zip.VirtualZip;
 import org.radiomuseum.cohiradia.server.repositories.DownloadStatsRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
@@ -213,6 +214,67 @@ public class FileResource {
                 .header("Accept-Ranges", "bytes")
                 .lastModified(new Date(lastModifiedMillis))
                 .header("Content-Disposition", disposition);
+    }
+
+    /**
+     * Resumable zip download of the whole recording as deterministic virtual store-only ZIP
+     * (first entry: generated SHA256SUMS.txt). Unlike the legacy {@code /wavzip} stream, the
+     * archive layout is precomputed from the indexed part checksums, so Content-Length is exact
+     * and any byte range can be served (Range/If-Range with a strong ETag). Only available once
+     * all parts carry checksums ({@code POST /api/metadata/index-checksums}), 404 otherwise.
+     */
+    @GET
+    @Path("/zip/{id}")
+    @Produces("application/zip")
+    public Response getZip(@PathParam("id") int id,
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
+        var zip = requireVirtualZip(id);
+        long total = zip.totalSize();
+        var byteRange = ByteRange.resolve(range, ifRange, total, zip.lastModifiedEpochMs(), zip.etag());
+        long first = byteRange == null ? 0 : byteRange.start();
+        long last = byteRange == null ? total - 1 : byteRange.end();
+        boolean complete = byteRange == null || byteRange.coversEverything();
+
+        StreamingOutput stream = output -> {
+            zip.write(first, last, output);
+            // Only reached when everything requested was streamed without error (a stale source
+            // aborts the stream, see VirtualZip). Partial responses are not counted as downloads.
+            if (complete) {
+                stats.record(id, "zip", -1, total);
+            }
+        };
+
+        return zipHeaders(partial(stream, byteRange), zip, last - first + 1).build();
+    }
+
+    /** Same headers as {@link #getZip} without the body; cheap — the layout lives in memory. */
+    @HEAD
+    @Path("/zip/{id}")
+    @Produces("application/zip")
+    public Response headZip(@PathParam("id") int id) {
+        var zip = requireVirtualZip(id);
+        return zipHeaders(Response.ok(), zip, zip.totalSize()).build();
+    }
+
+    /** Builds the virtual zip for the recording, or 404 when unknown / not yet indexed. */
+    private VirtualZip requireVirtualZip(int id) {
+        var descriptor = requireDescriptor(id);
+        if (!VirtualZip.isReady(descriptor)) {
+            throw new NotFoundException(
+                    "Recording %d is not indexed for resumable zip download yet.".formatted(id));
+        }
+        return VirtualZip.of(descriptor);
+    }
+
+    private static Response.ResponseBuilder zipHeaders(Response.ResponseBuilder builder, VirtualZip zip,
+                                                       long contentLength) {
+        return builder
+                .header(HttpHeaders.CONTENT_LENGTH, contentLength)
+                .header("Accept-Ranges", "bytes")
+                .header(HttpHeaders.ETAG, zip.etag())
+                .lastModified(new Date(zip.lastModifiedEpochMs()))
+                .header("Content-Disposition", attachment(zip.filename()))
+                .type("application/zip");
     }
 
     /** Descriptor for the id or 404 (instead of an NPE turning into a 500). */
