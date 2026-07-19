@@ -3,6 +3,7 @@ package org.radiomuseum.cohiradia.meta.utils;
 import lombok.Synchronized;
 
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 
@@ -28,6 +29,10 @@ public class ByteArrayBuilder {
         return this;
     }
 
+    /**
+     * Appends the value as 4-byte little-endian DWORD (the WAV headers only know 32-bit sizes).
+     * Rejects values outside the unsigned 32-bit range instead of silently truncating them.
+     */
     @Synchronized
     public ByteArrayBuilder append(long value) {
         System.arraycopy(ByteUtils.longToBytes(value), 0, data, pointer, 4);
@@ -50,12 +55,18 @@ public class ByteArrayBuilder {
         return this;
     }
 
+    /** Appends the string as UTF-8 bytes, zero-padded to exactly {@code length} bytes. */
     @Synchronized
     public ByteArrayBuilder append(String value, int length) {
         var result = new byte[length];
         Arrays.fill(result, (byte) ('\0'));
         if (value != null) {
-            System.arraycopy(value.getBytes(), 0, result, 0, value.length());
+            byte[] src = value.getBytes(StandardCharsets.UTF_8);
+            if (src.length > length) {
+                throw new IllegalArgumentException(
+                        "String needs %d bytes but the field only holds %d: %s".formatted(src.length, length, value));
+            }
+            System.arraycopy(src, 0, result, 0, src.length);
         }
         System.arraycopy(result, 0, data, pointer, result.length);
         pointer += result.length;
@@ -69,16 +80,22 @@ public class ByteArrayBuilder {
         return this;
     }
 
+    /**
+     * Appends the timestamp as Windows SYSTEMTIME (8 shorts). The auxi chunk stores UTC, so the
+     * value is normalized first — writing the wall clock of an arbitrary zone would shift the
+     * recording time by its offset when read back. SYSTEMTIME counts Sunday as 0, Java as 7.
+     */
     @Synchronized
     public ByteArrayBuilder append(ZonedDateTime value) {
-        append((short) value.getYear());
-        append((short) value.getMonth().getValue());
-        append((short) value.getDayOfWeek().getValue());
-        append((short) value.getDayOfMonth());
-        append((short) value.getHour());
-        append((short) value.getMinute());
-        append((short) value.getSecond());
-        append((short) ((value.getNano() / 1_000_000)));
+        var utc = value.withZoneSameInstant(ZoneOffset.UTC);
+        append((short) utc.getYear());
+        append((short) utc.getMonth().getValue());
+        append((short) (utc.getDayOfWeek().getValue() % 7));
+        append((short) utc.getDayOfMonth());
+        append((short) utc.getHour());
+        append((short) utc.getMinute());
+        append((short) utc.getSecond());
+        append((short) ((utc.getNano() / 1_000_000)));
         return this;
     }
 

@@ -37,8 +37,19 @@ public class Validator {
         if (yamlMetadata != null && yamlMetadata.exists()) {
             var metaData = new YamlRepository().read(yamlMetadata);
             check(failures, "auxi.centerFrequency", auxi.centerFreq(), metaData.centerFrequencyAsHz());
-            check(failures, "auxi.startTime", auxi.startTime().toString(), metaData.getRecordingDate().toString());
-            check(failures, "auxi.stopTime", auxi.stopTime().toString(), metaData.getRecordingDate().plus((data.fileSize() / 4) / (fmt.nSamplesPerSec() / 1000), ChronoUnit.MILLIS).toString());
+            // Compare instants, not toString(): the same point in time rendered in different zones
+            // ("10:00+01:00" vs "09:00Z[UTC]") must not count as a failure.
+            check(failures, "auxi.startTime",
+                    auxi.startTime().toInstant().toString(),
+                    metaData.getRecordingDate().toInstant().toString());
+            if (fmt.nSamplesPerSec() > 0) {
+                long durationMillis = data.fileSize() / 4 * 1000L / fmt.nSamplesPerSec();
+                check(failures, "auxi.stopTime",
+                        auxi.stopTime().toInstant().toString(),
+                        metaData.getRecordingDate().plus(durationMillis, ChronoUnit.MILLIS).toInstant().toString());
+            } else {
+                check(failures, "fmt.nSamplesPerSec", fmt.nSamplesPerSec(), 1);
+            }
         }
         return failures;
     }

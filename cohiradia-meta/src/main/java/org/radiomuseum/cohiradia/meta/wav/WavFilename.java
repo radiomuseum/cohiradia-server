@@ -3,7 +3,6 @@ package org.radiomuseum.cohiradia.meta.wav;
 import lombok.Builder;
 import lombok.Data;
 import lombok.experimental.Accessors;
-import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.utils.Filename;
 
 import java.util.regex.Matcher;
@@ -31,7 +30,4 @@ public class WavFilename implements Filename {
         }
     }
 
-    public static String generate(RecordingDescriptor descriptor) {
-        return String.format("%s_lo%s_r%s_c0.dat", descriptor.name(), descriptor.centerFrequency() / 1000, descriptor.sampleRate() / 1000);
-    }
 }

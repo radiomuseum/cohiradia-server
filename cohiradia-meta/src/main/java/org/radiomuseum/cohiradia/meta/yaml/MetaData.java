@@ -268,7 +268,9 @@ public class MetaData {
 
     @JsonIgnore
     public int centerFrequencyAsHz() {
-        return (int) (frequencyFactor() * getCenterFrequency());
+        // Math.round: plain int truncation turns e.g. 128.2 kHz (= 128199.99… as double math)
+        // into 128199 Hz.
+        return (int) Math.round(frequencyFactor() * getCenterFrequency());
     }
 
 

@@ -37,9 +37,16 @@ public class ByteUtils {
         return ByteBuffer.wrap(internal).order(ByteOrder.LITTLE_ENDIAN).getLong();
     }
 
+    /**
+     * Serializes the value as 4-byte little-endian DWORD. The WAV headers only carry 32-bit sizes;
+     * values outside the unsigned 32-bit range are rejected instead of silently truncated.
+     */
     public static byte[] longToBytes(long data) {
+        if (data < 0 || data > 0xFFFFFFFFL) {
+            throw new IllegalArgumentException("Value does not fit into an unsigned 32-bit DWORD: " + data);
+        }
         byte[] internal = new byte[8];
-        var result = ByteBuffer.wrap(internal).order(ByteOrder.LITTLE_ENDIAN).putLong(data);
+        ByteBuffer.wrap(internal).order(ByteOrder.LITTLE_ENDIAN).putLong(data);
         return Arrays.copyOfRange(internal, 0, 4);
     }
 

@@ -32,14 +32,16 @@ public class SdrUnoHeaders {
 
     static byte[] readHeaders(File file) {
         try (InputStream is = Files.newInputStream(file.toPath(), StandardOpenOption.READ)) {
-            byte[] header = new byte[HEADER_SIZE];
-            if (is.read(header, 0, HEADER_SIZE) != HEADER_SIZE) {
-                throw new RuntimeException("Could not extract full header.");
+            // readNBytes keeps reading until HEADER_SIZE bytes or EOF — a single read() may
+            // legally return fewer bytes even when the file is large enough.
+            byte[] header = is.readNBytes(HEADER_SIZE);
+            if (header.length != HEADER_SIZE) {
+                throw new RuntimeException("Could not extract full header from %s (%d of %d bytes)."
+                        .formatted(file, header.length, HEADER_SIZE));
             }
             return header;
         } catch (IOException ioe) {
-            ioe.printStackTrace();
-            throw new RuntimeException("Could not read headers.");
+            throw new RuntimeException("Could not read headers from " + file + ".", ioe);
         }
     }
 
@@ -56,8 +58,10 @@ public class SdrUnoHeaders {
 
     public static byte[] createHeader(long payloadSize, int centerFrequency, int samplesPerSecond, String filename, ZonedDateTime start, ZonedDateTime end) {
 
+        // RIFF chunk size = everything after the 8-byte RIFF preamble: "WAVE" tag, fmt chunk,
+        // auxi chunk, data chunk header and the payload itself.
         var riff = RiffHeader.builder()
-                .filesize((int) (4 + FmtHeader.length() + AuxiHeader.length() + payloadSize))
+                .filesize(4 + FmtHeader.length() + AuxiHeader.length() + DataHeader.length() + payloadSize)
                 .build();
         var fmt = FmtHeader.builder()
                 .nSamplesPerSec(samplesPerSecond)
