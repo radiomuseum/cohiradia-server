@@ -29,5 +29,9 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.stats.log", defaultValue = "./download-stats.jsonl")
     File statsLog;
 
+    /** Public base URL of this server, used wherever absolute URLs are generated (e.g. metalinks). */
+    @Inject
+    @ConfigProperty(name = "rmorg.public.base-url", defaultValue = "https://cohiradia.radiomuseum.org")
+    String publicBaseUrl;
 
 }

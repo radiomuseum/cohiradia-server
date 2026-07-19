@@ -18,6 +18,7 @@ import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
 import org.radiomuseum.cohiradia.meta.zip.VirtualZip;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.repositories.DownloadStatsRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
@@ -43,6 +44,9 @@ public class FileResource {
 
     @Inject
     DownloadStatsRepository stats;
+
+    @Inject
+    ApplicationConfiguration config;
 
     /** Streams one wav part; supports resumable downloads via Range/If-Range (206). */
     @GET
@@ -254,6 +258,47 @@ public class FileResource {
     public Response headZip(@PathParam("id") int id) {
         var zip = requireVirtualZip(id);
         return zipHeaders(Response.ok(), zip, zip.totalSize()).build();
+    }
+
+    /**
+     * Metalink 4 document (RFC 5854) listing every wav part of the recording as an individual
+     * download — for download managers (aria2, DownThemAll, ...), which then fetch the parts via
+     * the resumable {@code /files/wav} endpoint, verify them against the SHA-256 hashes (present
+     * once the recording is indexed) and can retry/resume each file independently.
+     */
+    @GET
+    @Path("/metalink/{id}")
+    @Produces("application/metalink4+xml")
+    public Response getMetalink(@PathParam("id") int id) {
+        var descriptor = requireDescriptor(id);
+        requireAllParts(descriptor);
+
+        var xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        xml.append("<metalink xmlns=\"urn:ietf:params:xml:ns:metalink\">\n");
+        xml.append("  <generator>cohiradia-server</generator>\n");
+        var parts = descriptor.parts();
+        for (int i = 0; i < parts.size(); i++) {
+            var part = parts.get(i);
+            var url = "%s/files/wav/%d?part=%d".formatted(config.publicBaseUrl(), id, i);
+            xml.append("  <file name=\"").append(escapeXml(part.name())).append("\">\n");
+            xml.append("    <size>").append(partFile(descriptor, part.name()).length()).append("</size>\n");
+            if (part.sha256() != null && !part.sha256().isBlank()) {
+                xml.append("    <hash type=\"sha-256\">").append(part.sha256()).append("</hash>\n");
+            }
+            xml.append("    <url priority=\"1\">").append(escapeXml(url)).append("</url>\n");
+            xml.append("  </file>\n");
+        }
+        xml.append("</metalink>\n");
+
+        return Response.ok(xml.toString())
+                .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".meta4"))
+                .build();
+    }
+
+    private static String escapeXml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
     }
 
     /** Builds the virtual zip for the recording, or 404 when unknown / not yet indexed. */
