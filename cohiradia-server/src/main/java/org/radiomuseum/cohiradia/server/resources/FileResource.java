@@ -18,17 +18,15 @@ import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
 import org.radiomuseum.cohiradia.meta.zip.VirtualZip;
-import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.repositories.DownloadStatsRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
+import org.radiomuseum.cohiradia.server.services.MetalinkService;
 
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.Date;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -48,7 +46,7 @@ public class FileResource {
     DownloadStatsRepository stats;
 
     @Inject
-    ApplicationConfiguration config;
+    MetalinkService metalink;
 
     /** Streams one wav part; supports resumable downloads via Range/If-Range (206). */
     @GET
@@ -264,9 +262,7 @@ public class FileResource {
 
     /**
      * Metalink 4 document (RFC 5854) listing every wav part of the recording as an individual
-     * download — for download managers (aria2, DownThemAll, ...), which then fetch the parts via
-     * the resumable {@code /files/wav} endpoint, verify them against the SHA-256 hashes (present
-     * once the recording is indexed) and can retry/resume each file independently.
+     * download for download managers; generation lives in {@link MetalinkService}.
      */
     @GET
     @Path("/metalink/{id}")
@@ -274,41 +270,9 @@ public class FileResource {
     public Response getMetalink(@PathParam("id") int id) {
         var descriptor = requireDescriptor(id);
         requireAllParts(descriptor);
-
-        var parts = descriptor.parts();
-        var files = IntStream.range(0, parts.size())
-                .mapToObj(i -> metalinkFile(descriptor, parts.get(i),
-                        "%s/files/wav/%d?part=%d".formatted(config.publicBaseUrl(), id, i)))
-                .collect(Collectors.joining("\n"))
-                .indent(2);
-        var xml = """
-                <?xml version="1.0" encoding="UTF-8"?>
-                <metalink xmlns="urn:ietf:params:xml:ns:metalink">
-                  <generator>cohiradia-server</generator>
-                %s</metalink>
-                """.formatted(files);
-
-        return Response.ok(xml)
-                .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".meta4"))
+        return Response.ok(metalink.generate(descriptor))
+                .header("Content-Disposition", attachment(metalink.filename(descriptor)))
                 .build();
-    }
-
-    /** One RFC 5854 file entry; the hash line is only present once the part is indexed. */
-    private String metalinkFile(RecordingDescriptor descriptor, RecordingPartDescriptor part, String url) {
-        var hash = part.sha256() == null || part.sha256().isBlank()
-                ? ""
-                : "\n  <hash type=\"sha-256\">%s</hash>".formatted(part.sha256());
-        return """
-                <file name="%s">
-                  <size>%d</size>%s
-                  <url priority="1">%s</url>
-                </file>""".formatted(
-                escapeXml(part.name()), partFile(descriptor, part.name()).length(), hash, escapeXml(url));
-    }
-
-    private static String escapeXml(String value) {
-        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&apos;");
     }
 
     /** Builds the virtual zip for the recording, or 404 when unknown / not yet indexed. */
