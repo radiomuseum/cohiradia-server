@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.security.DigestOutputStream;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -131,7 +132,9 @@ public class Dat2SDRUno {
             return null;
         }
 
-        String date = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(startOfPart) + "Z";
+        // The filename suffix claims UTC ("Z"), so format the instant in UTC — with a non-UTC
+        // metadata zone the name would otherwise be off by the zone offset.
+        String date = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneOffset.UTC).format(startOfPart) + "Z";
 
         if (parts == 1L && part == parts) {
             return String.format("%s_SDRuno_%s_%skHz.wav", filename.prefix(), date, (filename.centerFrequency() / 1000));
