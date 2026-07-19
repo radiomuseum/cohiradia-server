@@ -104,6 +104,12 @@ class ZipEndpointTest {
 
     @Test
     void indexerUnlocksTheZipDownload() throws Exception {
+        // Reset recording 200 to the unindexed state — another test may already have run the
+        // indexer, which touches all recordings.
+        TestDataResource.resetUnindexedRecording();
+        given().header("X-Admin-Token", TestDataResource.ADMIN_TOKEN)
+                .post("/api/admin/reload").then().statusCode(200);
+
         var unindexed = "/files/zip/" + UNINDEXED_RECORDING_ID;
         get(unindexed).then().statusCode(404);
 

@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.File;
+import java.util.Optional;
 
 @Getter
 @Accessors(fluent = true)
@@ -36,11 +37,19 @@ public class ApplicationConfiguration {
 
     /**
      * Shared secret for the {@code /api/admin} endpoints (sent as {@code X-Admin-Token} header).
-     * Empty (the default) means fail-closed: every admin request is rejected until a token is
-     * configured.
+     * Absent means fail-closed: every admin request is rejected until a token is configured.
+     * (Optional, because SmallRye treats an empty String default as null and would fail startup.)
      */
     @Inject
-    @ConfigProperty(name = "rmorg.admin.token", defaultValue = "")
-    String adminToken;
+    @ConfigProperty(name = "rmorg.admin.token")
+    Optional<String> adminToken;
+
+    /**
+     * Optional tracker announce URL for generated torrents. Absent (the default) produces
+     * trackerless torrents — clients find peers via DHT/PEX, and the HTTP web seed works either way.
+     */
+    @Inject
+    @ConfigProperty(name = "rmorg.torrent.announce")
+    Optional<String> torrentAnnounce;
 
 }

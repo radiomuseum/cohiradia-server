@@ -31,6 +31,8 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
     public static Path part0;
     public static Path part1;
     public static Path statsLog;
+    public static Path unindexedDescriptorDir;
+    public static Path unindexedDataDir;
 
     private Path root;
 
@@ -93,17 +95,9 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                 """.formatted(RECORDING_ID));
 
         writeRandomFile(data200.resolve("only.wav"), random);
-        Files.writeString(desc200.resolve("descriptor.yaml"), """
-                id: %d
-                name: "UNINDEXED"
-                center-frequency: 1000000
-                sample-rate: 2000000
-                base-path: "%s"
-                parts:
-                  - name: "only.wav"
-                    size: %d
-                    duration: 1000
-                """.formatted(UNINDEXED_RECORDING_ID, data200, PART_SIZE));
+        unindexedDescriptorDir = desc200;
+        unindexedDataDir = data200;
+        resetUnindexedRecording();
 
         // Fixed events: 2025-10 stays empty (gap filling) and the last-of-October UTC event must
         // land in November/W44 when bucketed in Europe/Zurich.
@@ -122,6 +116,27 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                 "rmorg.storage.base", store.toString(),
                 "rmorg.stats.log", statsLog.toString(),
                 "rmorg.admin.token", ADMIN_TOKEN);
+    }
+
+    /**
+     * (Re-)writes recording 200 as NOT indexed: descriptor without checksum fields, no torrent.
+     * Tests that need the unindexed state call this (plus a cache reload) so they stay independent
+     * of whether another test already ran the indexer — the indexer touches all recordings.
+     */
+    @SneakyThrows
+    public static void resetUnindexedRecording() {
+        Files.writeString(unindexedDescriptorDir.resolve("descriptor.yaml"), """
+                id: %d
+                name: "UNINDEXED"
+                center-frequency: 1000000
+                sample-rate: 2000000
+                base-path: "%s"
+                parts:
+                  - name: "only.wav"
+                    size: %d
+                    duration: 1000
+                """.formatted(UNINDEXED_RECORDING_ID, unindexedDataDir, PART_SIZE));
+        Files.deleteIfExists(unindexedDescriptorDir.resolve("recording.torrent"));
     }
 
     @SneakyThrows

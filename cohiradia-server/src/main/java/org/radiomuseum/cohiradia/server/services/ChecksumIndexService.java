@@ -6,7 +6,9 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.radiomuseum.cohiradia.meta.descriptor.DescriptorRepository;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
+import org.radiomuseum.cohiradia.meta.torrent.TorrentFile;
 import org.radiomuseum.cohiradia.meta.utils.FileChecksums;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.io.File;
@@ -26,8 +28,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @ApplicationScoped
 public class ChecksumIndexService {
 
+    /** Filename of the pregenerated torrent next to the descriptor.yaml. */
+    public static final String TORRENT_FILENAME = "recording.torrent";
+
     @Inject
     MetadataCache cache;
+
+    @Inject
+    ApplicationConfiguration config;
 
     @Inject
     DescriptorRepository descriptorRepository;
@@ -68,9 +76,12 @@ public class ChecksumIndexService {
         int failed = 0;
         for (var descriptor : cache.getAllDescriptors().toList()) {
             try {
-                if (indexDescriptor(descriptor)) {
+                boolean checksums = indexDescriptor(descriptor);
+                boolean torrent = ensureTorrent(descriptor, checksums);
+                if (checksums || torrent) {
                     indexed++;
-                    Log.infof("Indexed checksums for recording %d (%s).", descriptor.id(), descriptor.name());
+                    Log.infof("Indexed recording %d (%s): checksums=%b, torrent=%b.",
+                            descriptor.id(), descriptor.name(), checksums, torrent);
                 } else {
                     skipped++;
                 }
@@ -109,6 +120,30 @@ public class ChecksumIndexService {
             writeAtomically(descriptor);
         }
         return changed;
+    }
+
+    /**
+     * (Re-)generates the pregenerated torrent next to the descriptor when parts changed or no
+     * torrent exists yet. Reads all part files once (SHA-1 piece hashes); the web seed URL points
+     * at {@code /files/ws/<id>/} so the HTTP server acts as initial seed.
+     */
+    private boolean ensureTorrent(RecordingDescriptor descriptor, boolean partsChanged) throws IOException {
+        var directory = cache.getDescriptorDir(descriptor.id());
+        if (directory == null) {
+            throw new IOException("Unknown descriptor directory for recording " + descriptor.id());
+        }
+        var target = new File(directory, TORRENT_FILENAME);
+        if (!partsChanged && target.exists()) {
+            return false;
+        }
+        var webSeed = "%s/files/ws/%d/".formatted(config.publicBaseUrl(), descriptor.id());
+        var announce = config.torrentAnnounce().filter(a -> !a.isBlank()).orElse(null);
+        byte[] torrent = TorrentFile.generate(descriptor, TorrentFile.DEFAULT_PIECE_LENGTH, webSeed, announce);
+        var tmp = new File(directory, TORRENT_FILENAME + ".tmp");
+        Files.write(tmp.toPath(), torrent);
+        Files.move(tmp.toPath(), target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        return true;
     }
 
     /**

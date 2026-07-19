@@ -31,8 +31,8 @@ public class AdminTokenFilter implements ContainerRequestFilter {
 
     @Override
     public void filter(ContainerRequestContext context) {
-        var expected = config.adminToken();
-        if (expected == null || expected.isBlank()) {
+        var expected = config.adminToken().orElse("");
+        if (expected.isBlank()) {
             Log.warn("Admin request rejected: no rmorg.admin.token configured (fail-closed).");
             abort(context);
             return;
