@@ -3,6 +3,7 @@ package org.radiomuseum.cohiradia.server.resources;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -42,27 +43,34 @@ public class FileResource {
     @Inject
     DownloadStatsRepository stats;
 
+    /** Streams one wav part; supports resumable downloads via Range/If-Range (206). */
     @GET
     @Path("/wav/{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
-    public Response getWav(@PathParam("id") int id, @QueryParam("part") int part) {
+    public Response getWav(@PathParam("id") int id, @QueryParam("part") int part,
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
         var descriptor = requireDescriptor(id);
         var recordingPart = requirePart(descriptor, part);
         var file = requireFile(descriptor, recordingPart.name());
+        long total = file.length();
+        var byteRange = ByteRange.resolve(range, ifRange, total, file.lastModified());
+        long first = byteRange == null ? 0 : byteRange.start();
+        long count = byteRange == null ? total : byteRange.length();
+        boolean complete = byteRange == null || byteRange.coversEverything();
 
         StreamingOutput stream = output -> {
             try (var src = new BufferedInputStream(
                     Files.newInputStream(file.toPath(), StandardOpenOption.READ), BUFFER_SIZE)) {
-                IOUtils.copy(src, output);
+                IOUtils.copyLarge(src, output, first, count);
             }
-            // Only reached when the full part was streamed without error.
-            stats.record(id, "wav", part, recordingPart.size());
+            // Only reached when everything requested was streamed without error. Partial (range)
+            // responses are not counted as downloads.
+            if (complete) {
+                stats.record(id, "wav", part, recordingPart.size());
+            }
         };
 
-        return Response.ok(stream)
-                .header(HttpHeaders.CONTENT_LENGTH, file.length())
-                .lastModified(new Date(file.lastModified()))
-                .header("Content-Disposition", attachment(recordingPart.name()))
+        return fileHeaders(partial(stream, byteRange), count, file.lastModified(), attachment(recordingPart.name()))
                 .build();
     }
 
@@ -74,10 +82,7 @@ public class FileResource {
         var descriptor = requireDescriptor(id);
         var recordingPart = requirePart(descriptor, part);
         var file = requireFile(descriptor, recordingPart.name());
-        return Response.ok()
-                .header(HttpHeaders.CONTENT_LENGTH, file.length())
-                .lastModified(new Date(file.lastModified()))
-                .header("Content-Disposition", attachment(recordingPart.name()))
+        return fileHeaders(Response.ok(), file.length(), file.lastModified(), attachment(recordingPart.name()))
                 .type(MediaType.APPLICATION_OCTET_STREAM)
                 .build();
     }
@@ -106,14 +111,15 @@ public class FileResource {
 
         return Response.ok(stream)
                 .lastModified(lastModified(descriptor))
+                .header("Accept-Ranges", "none")
                 .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".zip"))
                 .build();
     }
 
     /**
-     * Headers of {@link #getWavZip} without the body. No Content-Length: the zip is generated on
-     * the fly (deflate framing, entry headers, central directory), so its exact size is unknown
-     * until streamed — and a wrong Content-Length would corrupt downloads.
+     * Headers of {@link #getWavZip} without the body. No Content-Length and no ranges: the zip is
+     * generated on the fly (deflate framing, entry headers, central directory), so its exact size
+     * is unknown until streamed — and a wrong Content-Length would corrupt downloads.
      */
     @HEAD
     @Path("/wavzip/{id}")
@@ -123,34 +129,58 @@ public class FileResource {
         requireAllParts(descriptor);
         return Response.ok()
                 .lastModified(lastModified(descriptor))
+                .header("Accept-Ranges", "none")
                 .header("Content-Disposition", attachment(descriptor.name().toLowerCase() + ".zip"))
                 .type("application/zip")
                 .build();
     }
 
+    /**
+     * Streams all parts as one dat file (per-part header stripped); supports resumable downloads
+     * via Range/If-Range (206) — the range addresses the concatenated logical stream.
+     */
     @GET
     @Path("/dat/{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
-    public Response getDat(@PathParam("id") int id) {
+    public Response getDat(@PathParam("id") int id,
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
         var descriptor = requireDescriptor(id);
+        requireAllParts(descriptor);
+        long total = datContentLength(descriptor);
+        long lastModifiedMillis = lastModified(descriptor).getTime();
+        var byteRange = ByteRange.resolve(range, ifRange, total, lastModifiedMillis);
+        long first = byteRange == null ? 0 : byteRange.start();
+        long count = byteRange == null ? total : byteRange.length();
+        boolean complete = byteRange == null || byteRange.coversEverything();
 
         StreamingOutput stream = output -> {
+            long skip = first;       // logical bytes still to skip before the first written byte
+            long remaining = count;  // logical bytes still to write
             for (var part : descriptor.parts()) {
+                if (remaining == 0) {
+                    break;
+                }
+                long payload = partFile(descriptor, part.name()).length() - DAT_HEADER_BYTES;
+                if (skip >= payload) {
+                    skip -= payload;
+                    continue;
+                }
                 try (var src = new BufferedInputStream(
                         Files.newInputStream(partFile(descriptor, part.name()).toPath(), StandardOpenOption.READ), BUFFER_SIZE)) {
-                    // Skip Header
-                    src.skipNBytes(DAT_HEADER_BYTES);
-                    IOUtils.copy(src, output);
+                    long copied = Math.min(payload - skip, remaining);
+                    IOUtils.copyLarge(src, output, DAT_HEADER_BYTES + skip, copied);
+                    remaining -= copied;
+                    skip = 0;
                 }
             }
-            // Only reached when all parts were streamed without error.
-            stats.record(id, "dat", -1, totalBytes(descriptor));
+            // Only reached when everything requested was streamed without error. Partial (range)
+            // responses are not counted as downloads.
+            if (complete) {
+                stats.record(id, "dat", -1, totalBytes(descriptor));
+            }
         };
 
-        return Response.ok(stream)
-                .header(HttpHeaders.CONTENT_LENGTH, datContentLength(descriptor))
-                .lastModified(lastModified(descriptor))
-                .header("Content-Disposition", attachment(DatFilename.generate(descriptor)))
+        return fileHeaders(partial(stream, byteRange), count, lastModifiedMillis, attachment(DatFilename.generate(descriptor)))
                 .build();
     }
 
@@ -161,12 +191,28 @@ public class FileResource {
     public Response headDat(@PathParam("id") int id) {
         var descriptor = requireDescriptor(id);
         requireAllParts(descriptor);
-        return Response.ok()
-                .header(HttpHeaders.CONTENT_LENGTH, datContentLength(descriptor))
-                .lastModified(lastModified(descriptor))
-                .header("Content-Disposition", attachment(DatFilename.generate(descriptor)))
+        return fileHeaders(Response.ok(), datContentLength(descriptor), lastModified(descriptor).getTime(),
+                attachment(DatFilename.generate(descriptor)))
                 .type(MediaType.APPLICATION_OCTET_STREAM)
                 .build();
+    }
+
+    /** 200 for a full response, 206 with Content-Range for a partial one. */
+    private static Response.ResponseBuilder partial(StreamingOutput stream, ByteRange range) {
+        return range == null
+                ? Response.ok(stream)
+                : Response.status(Response.Status.PARTIAL_CONTENT).entity(stream)
+                        .header("Content-Range", range.contentRange());
+    }
+
+    /** Common download headers: exact length, resumability, mtime and filename. */
+    private static Response.ResponseBuilder fileHeaders(Response.ResponseBuilder builder, long contentLength,
+                                                        long lastModifiedMillis, String disposition) {
+        return builder
+                .header(HttpHeaders.CONTENT_LENGTH, contentLength)
+                .header("Accept-Ranges", "bytes")
+                .lastModified(new Date(lastModifiedMillis))
+                .header("Content-Disposition", disposition);
     }
 
     /** Descriptor for the id or 404 (instead of an NPE turning into a 500). */
