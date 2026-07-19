@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributeView;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -95,6 +97,14 @@ class SDRUnoRepairHeadersCommand implements Callable<Integer> {
 
         System.out.println();
         System.out.printf("%d ok, %d %s, %d errors%n", ok, repair, dryRun ? "would repair" : "repaired", errors);
+        if (!dryRun && repair > 0) {
+            // Timestamps are preserved on purpose — which also means the incremental checksum
+            // indexer will NOT notice the changed bytes on its own.
+            System.out.println(Chalk.on("Hinweis: Datei-Zeitstempel wurden bewahrt. Waren reparierte Dateien "
+                    + "bereits checksummen-indexiert, sind deren crc32/sha256 jetzt veraltet und der "
+                    + "inkrementelle Indexer erkennt das nicht — betroffene Recordings neu indexieren "
+                    + "(crc32-Felder im descriptor.yaml entfernen und index-checksums laufen lassen).").yellow().toString());
+        }
         return errors > 0 ? 1 : 0;
     }
 
@@ -103,14 +113,23 @@ class SDRUnoRepairHeadersCommand implements Callable<Integer> {
     /** Offset of the 4-byte data chunk size (data chunk header at 208, after its "data" tag). */
     private static final int DATA_SIZE_OFFSET = SdrUnoHeaders.HEADER_SIZE - 8 + 4;
 
-    /** Writes exactly the two little-endian DWORD size fields in place; no other byte is touched. */
+    /**
+     * Writes exactly the two little-endian DWORD size fields in place; no other byte is touched.
+     * File timestamps are preserved: modified/access time are restored afterwards, the creation
+     * stamp is never affected by an in-place write anyway. (Only the kernel-managed inode change
+     * time cannot be kept — no userland process can set it.)
+     */
     private static void patchSizeFields(File file, long riffSize, long dataSize) throws IOException {
+        var path = file.toPath();
+        var before = Files.readAttributes(path, BasicFileAttributes.class);
         try (var raf = new RandomAccessFile(file, "rw")) {
             raf.seek(RIFF_SIZE_OFFSET);
             raf.write(ByteUtils.longToBytes(riffSize));
             raf.seek(DATA_SIZE_OFFSET);
             raf.write(ByteUtils.longToBytes(dataSize));
         }
+        Files.getFileAttributeView(path, BasicFileAttributeView.class)
+                .setTimes(before.lastModifiedTime(), before.lastAccessTime(), null);
     }
 
     private List<File> wavFiles() throws IOException {
