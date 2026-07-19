@@ -39,7 +39,7 @@ The server reads these config properties (see `ApplicationConfiguration`); they 
 ## CLI
 
 Entry point `Main` (`@QuarkusMain`) wires Picocli subcommands under the `cohiradia-cli` parent command, using `RunAll` execution. Subcommands (Picocli `name=`):
-`sdruno-cleanup-filenames`, `sdruno-delete-next-filename`, `sdruno-update`, `view`, `validate`, `yaml-create`, `yaml-validate`, `yaml-excel-export`. Excel export uses Apache POI (`cli/template/`).
+`sdruno-cleanup-filenames`, `sdruno-delete-next-filename`, `sdruno-repair-headers` (checks/fixes RIFF & data sizes against the file size; `--dry-run`, `--recursive`), `sdruno-update`, `view`, `validate`, `yaml-create`, `yaml-validate`, `yaml-excel-export`. Excel export uses Apache POI (`cli/template/`).
 
 ## Common commands
 

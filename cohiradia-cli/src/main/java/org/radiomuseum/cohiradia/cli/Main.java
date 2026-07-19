@@ -24,6 +24,7 @@ public class Main implements QuarkusApplication {
             SDRUnoMetaDataUpdateCommand.class,
             SDRUnoDeleteNextFilenameCommand.class,
             SDRUnoCleanupNextFilenameCommand.class,
+            SDRUnoRepairHeadersCommand.class,
             YAMLValidatorCommand.class,
             YAMLCreateCommand.class,
             YAMLIdWriterCommand.class,

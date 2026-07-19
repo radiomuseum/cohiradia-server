@@ -1,10 +1,7 @@
 package org.radiomuseum.cohiradia.server.resources;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import org.radiomuseum.cohiradia.meta.sdruno.SdrUnoHeaders;
 import org.radiomuseum.cohiradia.meta.wav.HeaderUtils;
@@ -19,7 +16,7 @@ public class WavPatchResource {
     @Inject
     ApplicationConfiguration config;
 
-    @GET
+    @PATCH
     @Path("/{name}")
     @Produces(MediaType.TEXT_PLAIN)
     public String patchNextFilename(@PathParam("name") String name) throws IOException {
