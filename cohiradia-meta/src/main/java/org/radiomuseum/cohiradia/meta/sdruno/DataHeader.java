@@ -28,7 +28,7 @@ public class DataHeader {
         }
 
         return DataHeader.builder()
-                .chunkId(new String(Arrays.copyOfRange(riffHeader, 0, 4)))
+                .chunkId(ChunkTag.require(riffHeader, 0, "data"))
                 .fileSize(ByteUtils.bytesToLong(Arrays.copyOfRange(riffHeader, 4, 8)))
                 .build();
     }

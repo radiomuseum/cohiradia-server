@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import org.radiomuseum.cohiradia.meta.utils.ByteArrayBuilder;
 import org.radiomuseum.cohiradia.meta.utils.ByteUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -51,9 +52,17 @@ public class AuxiHeader {
             throw new IllegalArgumentException(String.format("ByteArray must be %s bytes long.", length()));
         }
 
+        var chunkId = ChunkTag.require(auxiHeader, 0, "auxi");
+        var chunkSize = ByteUtils.bytesToUint(auxiHeader, 4);
+        if (chunkSize != 164) {
+            // A different auxi size (e.g. the 68-byte SpectraVue variant without nextfilename)
+            // would shift the data chunk offset.
+            throw new IllegalArgumentException(
+                    "Not an SDRuno auxi chunk: chunk size %d, expected 164.".formatted(chunkSize));
+        }
         return AuxiHeader.builder()
-                .chunkId(new String(Arrays.copyOfRange(auxiHeader, 0, 4)))
-                .chunkSize(ByteUtils.bytesToUint(auxiHeader, 4))
+                .chunkId(chunkId)
+                .chunkSize(chunkSize)
                 .startTime(parseSystemTime(auxiHeader, 8))
                 .stopTime(parseSystemTime(auxiHeader, 24))
                 .centerFreq(ByteUtils.bytesToUint(auxiHeader, 40))
@@ -65,8 +74,21 @@ public class AuxiHeader {
                 .unused3(ByteUtils.bytesToUint(auxiHeader, 64))
                 .unused4(ByteUtils.bytesToUint(auxiHeader, 68))
                 .unused5(ByteUtils.bytesToUint(auxiHeader, 72))
-                .nextfilename(new String(Arrays.copyOfRange(auxiHeader, 76, 76 + 96)).trim())
+                .nextfilename(parseNextFilename(auxiHeader))
                 .build();
+    }
+
+    /**
+     * The 96-byte field is NUL-terminated; bytes after the terminator may contain leftover
+     * recorder buffer content and must not become part of the name.
+     */
+    private static String parseNextFilename(byte[] auxiHeader) {
+        var field = Arrays.copyOfRange(auxiHeader, 76, 76 + 96);
+        int end = 0;
+        while (end < field.length && field[end] != 0) {
+            end++;
+        }
+        return new String(field, 0, end, StandardCharsets.UTF_8).trim();
     }
 
     /**

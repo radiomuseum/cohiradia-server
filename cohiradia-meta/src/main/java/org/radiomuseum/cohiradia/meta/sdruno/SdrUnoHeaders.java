@@ -48,12 +48,16 @@ public class SdrUnoHeaders {
     public static SdrUnoHeaders create(File file) {
         byte[] header = readHeaders(file);
 
-        return SdrUnoHeaders.builder()
-                .riff(RiffHeader.create(Arrays.copyOfRange(header, 0, 12)))
-                .fmt(FmtHeader.create(Arrays.copyOfRange(header, 12, 36)))
-                .auxi(AuxiHeader.create(Arrays.copyOfRange(header, 36, 36 + 172)))
-                .data(DataHeader.create(Arrays.copyOfRange(header, 36 + 172, 36 + 172 + 8)))
-                .build();
+        try {
+            return SdrUnoHeaders.builder()
+                    .riff(RiffHeader.create(Arrays.copyOfRange(header, 0, 12)))
+                    .fmt(FmtHeader.create(Arrays.copyOfRange(header, 12, 36)))
+                    .auxi(AuxiHeader.create(Arrays.copyOfRange(header, 36, 36 + 172)))
+                    .data(DataHeader.create(Arrays.copyOfRange(header, 36 + 172, 36 + 172 + 8)))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(file + ": " + e.getMessage(), e);
+        }
     }
 
     public static byte[] createHeader(long payloadSize, int centerFrequency, int samplesPerSecond, String filename, ZonedDateTime start, ZonedDateTime end) {

@@ -17,7 +17,13 @@ class SDRUnoMetaDataViewerCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        var headers = SdrUnoHeaders.create(sdrUnoFile);
+        SdrUnoHeaders headers;
+        try {
+            headers = SdrUnoHeaders.create(sdrUnoFile);
+        } catch (RuntimeException e) {
+            System.out.println(Chalk.on(e.getMessage()).red().bold().toString());
+            return 1;
+        }
         System.out.println();
         System.out.println(Chalk.on("SDRUno Header").blue().bold().toString());
         System.out.println(Chalk.on("RIFF").blue().bold().toString());

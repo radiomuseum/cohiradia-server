@@ -37,9 +37,16 @@ public class FmtHeader {
             throw new IllegalArgumentException(String.format("ByteArray must be %s bytes long.", length()));
         }
 
+        var chunkId = ChunkTag.require(fmtHeader, 0, "fmt ");
+        var chunkSize = ByteUtils.bytesToUint(fmtHeader, 4);
+        if (chunkSize != 16) {
+            // An extended fmt chunk (18+ bytes) would shift every following offset.
+            throw new IllegalArgumentException(
+                    "Not an SDRuno fmt chunk: chunk size %d, expected 16.".formatted(chunkSize));
+        }
         return FmtHeader.builder()
-                .chunkId(new String(Arrays.copyOfRange(fmtHeader, 0, 4)))
-                .chunkSize(ByteUtils.bytesToUint(fmtHeader, 4))
+                .chunkId(chunkId)
+                .chunkSize(chunkSize)
                 .formatTag(ByteUtils.bytesToShort(fmtHeader, 8))
                 .nChannels(ByteUtils.bytesToShort(fmtHeader, 10))
                 .nSamplesPerSec(ByteUtils.bytesToUint(fmtHeader, 12))

@@ -25,6 +25,21 @@ class AuxiHeaderTest {
         Assertions.assertThat(actual.startTime().getNano()).isEqualTo(0);
     }
 
+    /** Bytes after the NUL terminator of nextfilename (leftover recorder buffer) must be ignored. */
+    @Test
+    void nextFilenameStopsAtNulTerminator() {
+        var name = "recording_2.wav";
+        var bytes = AuxiHeader.builder()
+                .startTime(ZonedDateTime.of(2022, 11, 23, 20, 11, 45, 0, ZoneId.of("UTC")))
+                .stopTime(ZonedDateTime.of(2022, 11, 23, 21, 0, 0, 0, ZoneId.of("UTC")))
+                .nextfilename(name)
+                .build().toByteArray();
+        var garbage = "old_longer_recording_name.wav".getBytes();
+        System.arraycopy(garbage, 0, bytes, 76 + name.length() + 1, garbage.length);
+
+        Assertions.assertThat(AuxiHeader.create(bytes).nextfilename()).isEqualTo(name);
+    }
+
     /** Real archive files exist with zeroed SYSTEMTIME (day 0) — parsing must not throw. */
     @Test
     void corruptTimesParseAsNullInsteadOfThrowing() {

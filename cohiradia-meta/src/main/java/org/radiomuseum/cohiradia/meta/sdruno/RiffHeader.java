@@ -30,9 +30,9 @@ public class RiffHeader {
         }
 
         return RiffHeader.builder()
-                .chunkId(new String(Arrays.copyOfRange(riffHeader, 0, 4)))
+                .chunkId(ChunkTag.require(riffHeader, 0, "RIFF"))
                 .filesize(ByteUtils.bytesToLong(Arrays.copyOfRange(riffHeader, 4, 8)))
-                .wave(new String(Arrays.copyOfRange(riffHeader, 8, 12)))
+                .wave(ChunkTag.require(riffHeader, 8, "WAVE"))
                 .build();
     }
 
