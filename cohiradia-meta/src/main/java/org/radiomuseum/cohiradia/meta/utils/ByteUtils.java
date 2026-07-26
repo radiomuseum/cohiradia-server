@@ -50,6 +50,15 @@ public class ByteUtils {
         return Arrays.copyOfRange(internal, 0, 4);
     }
 
+    /**
+     * Reads 8 bytes little-endian as a signed 64-bit value (RF64 ds64 sizes). Unlike
+     * {@link #bytesToLong(byte[])}, which reads a 4-byte DWORD into a long, this consumes
+     * all 8 bytes.
+     */
+    public static long bytesToLong64(byte[] data, int offset) {
+        return ByteBuffer.wrap(data, offset, 8).order(ByteOrder.LITTLE_ENDIAN).getLong();
+    }
+
     public static int bytesToUint(byte[] data, int offset) {
         return bytesToUint(Arrays.copyOfRange(data, offset, offset + 4));
     }

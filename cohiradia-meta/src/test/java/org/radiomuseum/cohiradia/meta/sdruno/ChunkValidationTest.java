@@ -35,6 +35,17 @@ class ChunkValidationTest {
                 .hasMessageContaining("expected chunk tag 'auxi', found 'rcvr'");
     }
 
+    /** The most common foreign format gets a dedicated hint instead of the generic tag error. */
+    @Test
+    void rf64FileIsRejectedWithFormatHint() {
+        var header = validHeader();
+        System.arraycopy("RF64".getBytes(StandardCharsets.US_ASCII), 0, header, 0, 4);
+        Assertions.assertThatThrownBy(() -> parse(header))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("RF64 wav")
+                .hasMessageContaining("SDRconnect");
+    }
+
     @Test
     void missingRiffOrWaveTagIsRejected() {
         var header = validHeader();

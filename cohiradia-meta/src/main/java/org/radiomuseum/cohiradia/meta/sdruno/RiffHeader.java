@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import org.radiomuseum.cohiradia.meta.utils.ByteArrayBuilder;
 import org.radiomuseum.cohiradia.meta.utils.ByteUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -27,6 +28,13 @@ public class RiffHeader {
         Objects.requireNonNull(riffHeader);
         if (riffHeader.length != length()) {
             throw new IllegalArgumentException(String.format("ByteArray must be %s bytes long.", length()));
+        }
+
+        if ("RF64".equals(new String(riffHeader, 0, 4, StandardCharsets.ISO_8859_1))) {
+            // Without this hint the generic tag error is cryptic for the most common foreign
+            // format: SDRconnect switches to RF64 (64-bit sizes) for recordings > 4 GB.
+            throw new IllegalArgumentException(
+                    "RF64 wav (64-bit sizes, written e.g. by SDRconnect for recordings > 4 GB) — not an SDRuno RIFF file.");
         }
 
         return RiffHeader.builder()
