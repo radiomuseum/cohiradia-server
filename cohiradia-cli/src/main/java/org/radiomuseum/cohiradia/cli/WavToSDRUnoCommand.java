@@ -1,7 +1,7 @@
 package org.radiomuseum.cohiradia.cli;
 
 import com.github.tomaslanger.chalk.Chalk;
-import org.radiomuseum.cohiradia.meta.sdruno.Rf64Headers;
+import org.radiomuseum.cohiradia.meta.sdruno.ForeignWavHeaders;
 import org.radiomuseum.cohiradia.meta.sdruno.SdrUnoHeaders;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -25,18 +25,19 @@ import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
 
 /**
- * Converts one RF64 wav file (e.g. an SDRconnect recording > 4 GB) into chained SDRUno parts of at
- * most {@code --max-size-mb} (default 2 GiB), each with a full 216-byte SDRuno header. RF64 files
- * usually carry no auxi chunk, so start time and center frequency are interpreted from the source
- * filename (timestamp {@code yyyyMMdd_HHmmss}, assumed UTC; frequency {@code <n>Hz} or
- * {@code <n>kHz}); an auxi chunk in the source and the explicit {@code --start}/{@code
- * --center-freq-hz} options take precedence over the filename. Part names follow the transformer
- * convention ({@code <prefix>_SDRuno_<utc-timestamp>Z_<kHz>kHz_partN.wav}). The source file is
- * left untouched — remove or move it afterwards.
+ * Converts one foreign IQ wav file — RF64 (e.g. an SDRconnect recording > 4 GB) or plain RIFF with
+ * a non-SDRuno chunk set (e.g. SDR Console with its 'rcvr' chunk) — into chained SDRUno parts of
+ * at most {@code --max-size-mb} (default 2 GiB), each with a full 216-byte SDRuno header. Foreign
+ * files usually carry no SDRuno auxi chunk, so start time and center frequency are interpreted
+ * from the source filename (timestamp {@code yyyyMMdd_HHmmss}, assumed UTC; frequency
+ * {@code <n>Hz} or {@code <n>kHz}); an auxi chunk in the source and the explicit
+ * {@code --start}/{@code --center-freq-hz} options take precedence over the filename. Part names
+ * follow the transformer convention ({@code <prefix>_SDRuno_<utc-timestamp>Z_<kHz>kHz_partN.wav}).
+ * The source file is left untouched — remove or move it afterwards.
  */
-@Command(name = "rf64-to-sdruno", mixinStandardHelpOptions = true, version = "1.0",
-        description = "Convert an RF64 wav file (e.g. SDRconnect) into chained SDRUno parts.")
-class RF64ToSDRUnoCommand implements Callable<Integer> {
+@Command(name = "wav-to-sdruno", aliases = "rf64-to-sdruno", mixinStandardHelpOptions = true, version = "1.0",
+        description = "Convert a foreign IQ wav (RF64/SDRconnect, SDR Console, ...) into chained SDRUno parts.")
+class WavToSDRUnoCommand implements Callable<Integer> {
 
     private static final DateTimeFormatter NAME_TIMESTAMP =
             DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneOffset.UTC);
@@ -46,7 +47,10 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
     private static final Pattern FILENAME_TIMESTAMP = Pattern.compile("(\\d{8})_(\\d{6})Z?");
     private static final Pattern FILENAME_FREQUENCY = Pattern.compile("(\\d+)(k?)Hz", Pattern.CASE_INSENSITIVE);
 
-    @Parameters(index = "0", description = "The RF64 wav file to convert.")
+    private static final short FORMAT_PCM = 1;
+    private static final short FORMAT_EXTENSIBLE = (short) 0xFFFE;
+
+    @Parameters(index = "0", description = "The foreign wav file to convert.")
     private File source;
 
     @CommandLine.Option(
@@ -84,7 +88,7 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         System.out.println();
-        System.out.println(Chalk.on("RF64 → SDRUno" + (dryRun ? " (dry run)" : "")).blue().bold().toString());
+        System.out.println(Chalk.on("WAV → SDRUno" + (dryRun ? " (dry run)" : "")).blue().bold().toString());
 
         if (source == null || !source.isFile() || !source.getName().endsWith(".wav")) {
             System.out.println(Chalk.on("Source wav file does not exist. Abort.").red().bold().toString());
@@ -94,22 +98,33 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
             System.out.println(Chalk.on("--max-size-mb must be positive. Abort.").red().bold().toString());
             return 1;
         }
-        if (!Rf64Headers.isRf64(source)) {
-            System.out.println(Chalk.on("Not an RF64 file — for plain SDRUno wavs use 'sdruno-split'. Abort.")
+        if (isSdrUno(source)) {
+            System.out.println(Chalk.on("Already a valid SDRUno file — use 'sdruno-split' to split it. Abort.")
                     .red().bold().toString());
             return 1;
         }
 
-        var rf64 = Rf64Headers.create(source);
-        var fmt = rf64.fmt();
+        ForeignWavHeaders wav;
+        try {
+            wav = ForeignWavHeaders.create(source);
+        } catch (RuntimeException e) {
+            System.out.println(Chalk.on(e.getMessage()).red().bold().toString());
+            return 1;
+        }
+        var fmt = wav.fmt();
         // The SDRuno header written here hard-codes the archive sample layout (16-bit stereo I/Q,
         // block align 4) — any other source layout would yield a header lying about the payload.
-        if (fmt.formatTag() != 1 || fmt.nChannels() != 2 || fmt.nBitsPerSample() != 16 || fmt.nBlockAlign() != 4) {
+        if (fmt.nChannels() != 2 || fmt.nBitsPerSample() != 16 || fmt.nBlockAlign() != 4
+                || (fmt.formatTag() != FORMAT_PCM && fmt.formatTag() != FORMAT_EXTENSIBLE)) {
             System.out.println(Chalk.on(("Unsupported sample layout (formatTag=%d, channels=%d, bits=%d, blockAlign=%d) "
                     + "— SDRuno headers require 16-bit stereo I/Q. Abort.")
                     .formatted(fmt.formatTag(), fmt.nChannels(), fmt.nBitsPerSample(), fmt.nBlockAlign()))
                     .red().bold().toString());
             return 1;
+        }
+        if (fmt.formatTag() == FORMAT_EXTENSIBLE) {
+            System.out.println(Chalk.on("WAVE_FORMAT_EXTENSIBLE fmt chunk — assuming plain 16-bit PCM payload.")
+                    .yellow().toString());
         }
         int sampleRate = fmt.nSamplesPerSec();
         if (sampleRate <= 0) {
@@ -117,13 +132,13 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
             return 1;
         }
 
-        var start = resolveStart(rf64);
+        var start = resolveStart(wav);
         if (start == null) {
             System.out.println(Chalk.on("No start time: neither --start, nor an auxi chunk, nor a "
                     + "yyyyMMdd_HHmmss timestamp in the filename. Abort.").red().bold().toString());
             return 1;
         }
-        Long centerFreqHz = resolveCenterFreq(rf64);
+        Long centerFreqHz = resolveCenterFreq(wav);
         if (centerFreqHz == null) {
             System.out.println(Chalk.on("No center frequency: neither --center-freq-hz, nor an auxi chunk, nor a "
                     + "<n>Hz/<n>kHz token in the filename. Abort.").red().bold().toString());
@@ -135,12 +150,7 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
             return 1;
         }
 
-        long available = source.length() - rf64.dataOffset();
-        long payload = Math.min(rf64.dataSize(), available);
-        if (rf64.dataSize() != available) {
-            System.out.println(Chalk.on(("ds64 data size (%d) and bytes after the data chunk header (%d) differ "
-                    + "— using the smaller value.").formatted(rf64.dataSize(), available)).yellow().toString());
-        }
+        long payload = resolvePayload(wav);
         if (payload <= 0) {
             System.out.println(Chalk.on("No payload behind the data chunk header. Abort.").red().bold().toString());
             return 1;
@@ -153,8 +163,9 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
         var seriesPrefix = prefix != null ? prefix : defaultPrefix(source.getName());
         long kHz = centerFreqHz / 1000;
 
-        System.out.println("Start:     %s  [%s]".formatted(start, startSource(rf64)));
-        System.out.println("Frequenz:  %d Hz  [%s]".formatted(centerFreqHz, frequencySource(rf64)));
+        System.out.println("Format:    " + wav.format());
+        System.out.println("Start:     %s  [%s]".formatted(start, startSource(wav)));
+        System.out.println("Frequenz:  %d Hz  [%s]".formatted(centerFreqHz, frequencySource(wav)));
         System.out.println("Payload:   %d bytes, %d part(s)".formatted(payload, parts));
 
         // Plan all parts up front: names, payload sizes, proportional times.
@@ -195,7 +206,7 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
                 byte[] header = SdrUnoHeaders.createHeader(size, (int) (long) centerFreqHz, sampleRate,
                         next, starts.get(i), endOfPart);
                 writePart(in, new File(directory, names.get(i)), header,
-                        rf64.dataOffset() + (long) i * partPayload, size);
+                        wav.dataOffset() + (long) i * partPayload, size);
             }
         }
 
@@ -203,45 +214,73 @@ class RF64ToSDRUnoCommand implements Callable<Integer> {
 
         System.out.println();
         System.out.printf("%d parts written, %d verified ok%n", parts, verified);
-        System.out.println(Chalk.on("Hinweis: RF64-Quelldatei [" + source.getName() + "] anschliessend entfernen oder "
+        System.out.println(Chalk.on("Hinweis: Quelldatei [" + source.getName() + "] anschliessend entfernen oder "
                 + "verschieben. Danach: sdruno-verify-series zur Kontrolle laufen lassen.").yellow().toString());
         return verified == parts ? 0 : 1;
     }
 
+    private static boolean isSdrUno(File file) {
+        try {
+            SdrUnoHeaders.create(file);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Payload according to the header, bounded by what the file actually holds. Foreign recorders
+     * may leave the 32-bit data size as 0 or the sentinel (or the recording was cut off) — then
+     * everything behind the data chunk header counts.
+     */
+    private long resolvePayload(ForeignWavHeaders wav) {
+        long available = source.length() - wav.dataOffset();
+        if (wav.dataSize() == 0 || wav.dataSize() == ForeignWavHeaders.SIZE_SENTINEL) {
+            System.out.println(Chalk.on("Header carries no usable data size (%d) — using the %d bytes after the data chunk header."
+                    .formatted(wav.dataSize(), available)).yellow().toString());
+            return available;
+        }
+        if (wav.dataSize() != available) {
+            System.out.println(Chalk.on(("Header data size (%d) and bytes after the data chunk header (%d) differ "
+                    + "— using the smaller value.").formatted(wav.dataSize(), available)).yellow().toString());
+        }
+        return Math.min(wav.dataSize(), available);
+    }
+
     /** Precedence: --start, then a parseable auxi start time, then the filename timestamp (UTC). */
-    private ZonedDateTime resolveStart(Rf64Headers rf64) {
+    private ZonedDateTime resolveStart(ForeignWavHeaders wav) {
         if (startOverride != null) {
             return parseStartOverride(startOverride);
         }
-        if (rf64.auxi() != null && rf64.auxi().startTime() != null) {
-            return rf64.auxi().startTime();
+        if (wav.auxi() != null && wav.auxi().startTime() != null) {
+            return wav.auxi().startTime();
         }
         return parseFilenameTimestamp(source.getName());
     }
 
-    private String startSource(Rf64Headers rf64) {
+    private String startSource(ForeignWavHeaders wav) {
         if (startOverride != null) {
             return "--start";
         }
-        return rf64.auxi() != null && rf64.auxi().startTime() != null ? "auxi chunk" : "filename";
+        return wav.auxi() != null && wav.auxi().startTime() != null ? "auxi chunk" : "filename";
     }
 
     /** Precedence: --center-freq-hz, then a non-zero auxi frequency, then the filename token. */
-    private Long resolveCenterFreq(Rf64Headers rf64) {
+    private Long resolveCenterFreq(ForeignWavHeaders wav) {
         if (centerFreqOverride != null) {
             return centerFreqOverride;
         }
-        if (rf64.auxi() != null && rf64.auxi().centerFreq() > 0) {
-            return (long) rf64.auxi().centerFreq();
+        if (wav.auxi() != null && wav.auxi().centerFreq() > 0) {
+            return (long) wav.auxi().centerFreq();
         }
         return parseFilenameFrequency(source.getName());
     }
 
-    private String frequencySource(Rf64Headers rf64) {
+    private String frequencySource(ForeignWavHeaders wav) {
         if (centerFreqOverride != null) {
             return "--center-freq-hz";
         }
-        return rf64.auxi() != null && rf64.auxi().centerFreq() > 0 ? "auxi chunk" : "filename";
+        return wav.auxi() != null && wav.auxi().centerFreq() > 0 ? "auxi chunk" : "filename";
     }
 
     private static ZonedDateTime parseStartOverride(String value) {
