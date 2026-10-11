@@ -1,11 +1,13 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
+import io.vertx.core.http.HttpServerResponse;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -53,7 +55,8 @@ public class TorrentResource extends BaseFileResource {
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getWebSeedFile(@PathParam("id") int id, @PathParam("dir") String dir,
                                    @PathParam("file") String fileName,
-                                   @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
+                                   @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange,
+                                   @Context HttpServerResponse response) {
         var descriptor = requireDescriptor(id);
         if (!TorrentFile.name(descriptor).equals(dir)) {
             throw new NotFoundException("Unknown torrent directory: " + dir);
@@ -83,7 +86,7 @@ public class TorrentResource extends BaseFileResource {
                 IOUtils.copyLarge(src, output, first, count);
             }
             if (complete) {
-                stats.record(id, "wav", part, recordingPart.size());
+                recordDelivered(response, id, "wav", part, recordingPart.size());
             }
         };
 

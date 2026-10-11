@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * single {@code bytes} ranges are honored, everything else falls back to the full resource — which
  * is always a legal answer to a Range request.
  */
-record ByteRange(long start, long end, long total) {
+record ByteRange(long start, long end, long total, boolean suffix) {
 
     private static final Pattern SINGLE_RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
@@ -24,6 +24,16 @@ record ByteRange(long start, long end, long total) {
     /** True when the range spans the whole resource, i.e. the response is a complete download. */
     boolean coversEverything() {
         return start == 0 && end == total - 1;
+    }
+
+    /**
+     * True when a response for this range finishes a download: it delivers the resource up to its
+     * last byte, either completely or as the tail of a resumed download ({@code bytes=n-}). Suffix
+     * ranges ({@code bytes=-n}) are tail probes — e.g. a zip reader fetching the central
+     * directory — and only count when they span everything.
+     */
+    boolean completesDownload() {
+        return end == total - 1 && (!suffix || start == 0);
     }
 
     String contentRange() {
@@ -64,8 +74,9 @@ record ByteRange(long start, long end, long total) {
         }
         long start;
         long end;
+        boolean suffix = from.isEmpty();
         try {
-            if (from.isEmpty()) {
+            if (suffix) {
                 // Suffix range: the last n bytes.
                 long n = Long.parseLong(to);
                 if (n == 0) {
@@ -91,7 +102,7 @@ record ByteRange(long start, long end, long total) {
         if (start >= total) {
             throw notSatisfiable(total);
         }
-        return new ByteRange(start, end, total);
+        return new ByteRange(start, end, total, suffix);
     }
 
     /**

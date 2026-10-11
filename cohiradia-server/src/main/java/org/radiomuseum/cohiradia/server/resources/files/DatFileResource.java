@@ -1,11 +1,13 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
+import io.vertx.core.http.HttpServerResponse;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -28,7 +30,8 @@ public class DatFileResource extends BaseFileResource {
     @Path("{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getDat(@PathParam("id") int id,
-                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange,
+                           @Context HttpServerResponse response) {
         var descriptor = requireDescriptor(id);
         requireAllParts(descriptor);
         long total = datContentLength(descriptor);
@@ -36,7 +39,7 @@ public class DatFileResource extends BaseFileResource {
         var byteRange = ByteRange.resolve(range, ifRange, total, lastModifiedMillis);
         long first = byteRange == null ? 0 : byteRange.start();
         long count = byteRange == null ? total : byteRange.length();
-        boolean complete = byteRange == null || byteRange.coversEverything();
+        boolean complete = byteRange == null || byteRange.completesDownload();
 
         StreamingOutput stream = output -> {
             long skip = first;       // logical bytes still to skip before the first written byte
@@ -58,10 +61,10 @@ public class DatFileResource extends BaseFileResource {
                     skip = 0;
                 }
             }
-            // Only reached when everything requested was streamed without error. Partial (range)
-            // responses are not counted as downloads.
+            // Only reached when everything requested was streamed without error. Counted are full
+            // responses and resumes that run to the end of the file, not ranges ending earlier.
             if (complete) {
-                stats.record(id, "dat", -1, totalBytes(descriptor));
+                recordDelivered(response, id, "dat", -1, totalBytes(descriptor));
             }
         };
 

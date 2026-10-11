@@ -1,5 +1,6 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
+import io.vertx.core.http.HttpServerResponse;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -31,6 +32,19 @@ abstract class BaseFileResource {
 
     @Inject
     DownloadStatsRepository stats;
+
+    /**
+     * Records a download once its body was streamed — unless the client went away meanwhile.
+     * Writing to a connection the client already closed does not reliably fail (the output stream
+     * silently drops the data), so "the stream finished without exception" alone would also count
+     * aborted downloads.
+     */
+    void recordDelivered(HttpServerResponse response, int id, String format, int part, long bytes) {
+        if (response.closed()) {
+            return;
+        }
+        stats.record(id, format, part, bytes);
+    }
 
     /** Descriptor for the id or 404 (instead of an NPE turning into a 500). */
     RecordingDescriptor requireDescriptor(int id) {

@@ -1,5 +1,6 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
+import io.vertx.core.http.HttpServerResponse;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
 import jakarta.ws.rs.HeaderParam;
@@ -7,6 +8,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -32,7 +34,7 @@ public class ZipFileResource extends BaseFileResource {
     @GET
     @Path("wavzip/{id}")
     @Produces("application/zip")
-    public Response getWavZip(@PathParam("id") int id) {
+    public Response getWavZip(@PathParam("id") int id, @Context HttpServerResponse response) {
         var descriptor = requireDescriptor(id);
 
         StreamingOutput stream = output -> {
@@ -48,7 +50,7 @@ public class ZipFileResource extends BaseFileResource {
                 }
             }
             // Only reached when the whole zip (incl. central directory) was streamed without error.
-            stats.record(id, "zip", -1, totalBytes(descriptor));
+            recordDelivered(response, id, "zip", -1, totalBytes(descriptor));
         };
 
         return Response.ok(stream)
@@ -88,20 +90,22 @@ public class ZipFileResource extends BaseFileResource {
     @Path("zip/{id}")
     @Produces("application/zip")
     public Response getZip(@PathParam("id") int id,
-                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange,
+                           @Context HttpServerResponse response) {
         var zip = requireVirtualZip(id);
         long total = zip.totalSize();
         var byteRange = ByteRange.resolve(range, ifRange, total, zip.lastModifiedEpochMs(), zip.etag());
         long first = byteRange == null ? 0 : byteRange.start();
         long last = byteRange == null ? total - 1 : byteRange.end();
-        boolean complete = byteRange == null || byteRange.coversEverything();
+        boolean complete = byteRange == null || byteRange.completesDownload();
 
         StreamingOutput stream = output -> {
             zip.write(first, last, output);
             // Only reached when everything requested was streamed without error (a stale source
-            // aborts the stream, see VirtualZip). Partial responses are not counted as downloads.
+            // aborts the stream, see VirtualZip). Counted are full responses and resumes that run to
+            // the end of the archive, not ranges ending earlier.
             if (complete) {
-                stats.record(id, "zip", -1, total);
+                recordDelivered(response, id, "zip", -1, total);
             }
         };
 

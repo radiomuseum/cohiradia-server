@@ -2,11 +2,15 @@ package org.radiomuseum.cohiradia.server;
 
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.RandomAccessFile;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.zip.ZipInputStream;
@@ -194,6 +198,24 @@ class FileEndpointsTest {
     }
 
     @Test
+    void resumeRunningToTheEndCountsAsDownload() {
+        long wav = statsEvents("\"format\":\"wav\",\"part\":0");
+        assertThat(getRange(WAV + "?part=0", "bytes=500-").statusCode()).isEqualTo(206);
+        assertThat(statsEvents("\"format\":\"wav\",\"part\":0")).isEqualTo(wav + 1);
+
+        long dat = statsEvents("\"format\":\"dat\"");
+        assertThat(getRange(DAT, "bytes=1000-" + (DAT_TOTAL - 1)).statusCode()).isEqualTo(206);
+        assertThat(statsEvents("\"format\":\"dat\"")).isEqualTo(dat + 1);
+    }
+
+    @Test
+    void suffixProbeIsNotRecorded() {
+        long before = statsEvents("\"format\":\"dat\"");
+        assertThat(getRange(DAT, "bytes=-100").statusCode()).isEqualTo(206);
+        assertThat(statsEvents("\"format\":\"dat\"")).isEqualTo(before);
+    }
+
+    @Test
     void headDoesNotCountAsDownload() {
         long before = statsEvents("\"id\":" + RECORDING_ID);
         head(WAV + "?part=0");
@@ -202,7 +224,54 @@ class FileEndpointsTest {
         assertThat(statsEvents("\"id\":" + RECORDING_ID)).isEqualTo(before);
     }
 
+    /**
+     * A client that drops the connection mid-download must not be counted: writes to the closed
+     * connection are silently discarded by the server's output stream, so the stream itself still
+     * runs to its end. The part is temporarily grown (sparse) far beyond the socket buffers so the
+     * abort really happens mid-stream.
+     */
+    @Test
+    @SneakyThrows
+    void abortedDownloadIsNotRecorded() {
+        var file = TestDataResource.part1.toFile();
+        long mtime = file.lastModified();
+        long before = statsEvents("\"id\":" + RECORDING_ID);
+        try {
+            try (var raf = new RandomAccessFile(file, "rw")) {
+                raf.setLength(600L * 1024 * 1024);
+            }
+            for (var url : new String[]{WAV + "?part=1", DAT, ZIP}) {
+                for (boolean reset : new boolean[]{false, true}) {
+                    abortAfterFirstBytes(url, reset);
+                }
+            }
+            Thread.sleep(3000); // let the server run the abandoned streams to their end
+        } finally {
+            try (var raf = new RandomAccessFile(file, "rw")) {
+                raf.setLength(PART_SIZE);
+            }
+            file.setLastModified(mtime);
+        }
+        assertThat(statsEvents("\"id\":" + RECORDING_ID)).isEqualTo(before);
+    }
+
     // ---------- Helpers ----------
+
+    /** Starts a full GET on a raw socket, reads the first chunk and closes (FIN, or RST with reset). */
+    @SneakyThrows
+    private static void abortAfterFirstBytes(String url, boolean reset) {
+        try (var socket = new Socket("localhost", RestAssured.port)) {
+            socket.getOutputStream().write(("GET " + url + " HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            var chunk = new byte[64 * 1024];
+            int n = socket.getInputStream().read(chunk);
+            assertThat(new String(chunk, 0, n, StandardCharsets.ISO_8859_1)).startsWith("HTTP/1.1 200");
+            if (reset) {
+                socket.setSoLinger(true, 0);
+            }
+        }
+    }
 
     private static Response getRange(String url, String range) {
         return given().header("Range", range).get(url);

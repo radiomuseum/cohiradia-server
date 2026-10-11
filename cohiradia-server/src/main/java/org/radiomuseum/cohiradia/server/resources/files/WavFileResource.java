@@ -1,5 +1,6 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
+import io.vertx.core.http.HttpServerResponse;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
 import jakarta.ws.rs.HeaderParam;
@@ -7,6 +8,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -24,7 +26,8 @@ public class WavFileResource extends BaseFileResource {
     @Path("{id}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getWav(@PathParam("id") int id, @QueryParam("part") int part,
-                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange) {
+                           @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange,
+                           @Context HttpServerResponse response) {
         var descriptor = requireDescriptor(id);
         var recordingPart = requirePart(descriptor, part);
         var file = requireFile(descriptor, recordingPart.name());
@@ -32,17 +35,17 @@ public class WavFileResource extends BaseFileResource {
         var byteRange = ByteRange.resolve(range, ifRange, total, file.lastModified());
         long first = byteRange == null ? 0 : byteRange.start();
         long count = byteRange == null ? total : byteRange.length();
-        boolean complete = byteRange == null || byteRange.coversEverything();
+        boolean complete = byteRange == null || byteRange.completesDownload();
 
         StreamingOutput stream = output -> {
             try (var src = new BufferedInputStream(
                     Files.newInputStream(file.toPath(), StandardOpenOption.READ), BUFFER_SIZE)) {
                 IOUtils.copyLarge(src, output, first, count);
             }
-            // Only reached when everything requested was streamed without error. Partial (range)
-            // responses are not counted as downloads.
+            // Only reached when everything requested was streamed without error. Counted are full
+            // responses and resumes that run to the end of the file, not ranges ending earlier.
             if (complete) {
-                stats.record(id, "wav", part, recordingPart.size());
+                recordDelivered(response, id, "wav", part, recordingPart.size());
             }
         };
 
