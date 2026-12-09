@@ -39,7 +39,11 @@ public class MetadataCache {
         cache.clear();
         Arrays.stream(Objects.requireNonNull(config.basePathMetadata().listFiles()))
                 .map(repository::read)
-                .forEach(m -> cache.put(m.getId(), m));
+                .forEach(m -> {
+                    m.setAuthor("-");
+                    m.setUploadUserFk(0);
+                    cache.put(m.getId(), m);
+                });
 
         dataDirs.clear();
         descriptors.clear();
