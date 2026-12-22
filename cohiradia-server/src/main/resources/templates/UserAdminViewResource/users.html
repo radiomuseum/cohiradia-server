@@ -1,44 +1,44 @@
 {#include base}
-{#title}Benutzer | Cohiradia{/title}
+{#title}{msg:users} | Cohiradia{/title}
 {#body}
 <header>
     <div>
-        <h1>Benutzer</h1>
-        <a class="back-link" href="/view/recordings/">← Aufnahmen</a>
+        <h1>{msg:users}</h1>
+        <a class="back-link" href="/view/recordings/">← {msg:recordings}</a>
     </div>
 </header>
 <p id="error" class="form-error" role="alert" hidden></p>
 
-<h2>Offene Anträge <span class="hint">{pending.size()}</span></h2>
+<h2>{msg:openRequests} <span class="hint">{pending.size()}</span></h2>
 {#for request in pending}
 <section class="card p-5">
     <div class="font-semibold">{request.name}</div>
-    <div class="text-sm text-muted">{request.email}, bestätigt, eingereicht <time>{request.createdAt}</time></div>
+    <div class="text-sm text-muted">{request.email}, {msg:confirmedSubmitted} <time>{request.createdAt}</time></div>
     <p class="my-3 whitespace-pre-line break-words">{request.reason}</p>
-    <label class="text-sm text-muted" for="comment-{request.id}">Kommentar (geht bei Ablehnung an den Antragsteller)</label>
+    <label class="text-sm text-muted" for="comment-{request.id}">{msg:commentLabel}</label>
     <input id="comment-{request.id}" class="field" maxlength="500">
-    <button class="btn" data-decide="{request.id}" data-approve="true">Freigeben</button>
-    <button class="btn btn-secondary" data-decide="{request.id}" data-approve="false">Ablehnen</button>
+    <button class="btn" data-decide="{request.id}" data-approve="true">{msg:approve}</button>
+    <button class="btn btn-secondary" data-decide="{request.id}" data-approve="false">{msg:reject}</button>
 </section>
 {#else}
-<p class="text-muted">Keine offenen Anträge.</p>
+<p class="text-muted">{msg:noOpenRequests}</p>
 {/for}
 
-<h2>Benutzer <span class="hint">{users.size()}</span></h2>
+<h2>{msg:users} <span class="hint">{users.size()}</span></h2>
 <div class="card overflow-x-auto">
     <table>
-        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="hide-sm">Freigegeben von</th><th></th></tr></thead>
+        <thead><tr><th>{msg:name}</th><th>{msg:email}</th><th>{msg:role}</th><th>{msg:status}</th><th class="hide-sm">{msg:approvedBy}</th><th></th></tr></thead>
         <tbody>
         {#for user in users}
         <tr>
             <td>{user.name}</td>
             <td>{user.email}</td>
             <td>{#if user.admin}admin{#else}user{/if}</td>
-            <td>{#if user.active}aktiv{#else}gesperrt{/if}</td>
+            <td>{#if user.active}{msg:active}{#else}{msg:blocked}{/if}</td>
             <td class="hide-sm">{user.createdBy}, <time>{user.createdAt}</time></td>
             <td class="whitespace-nowrap text-right">
-                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="active" data-value="{#if user.active}false{#else}true{/if}">{#if user.active}Sperren{#else}Entsperren{/if}</button>
-                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="admin" data-value="{#if user.admin}false{#else}true{/if}">{#if user.admin}Admin entziehen{#else}Zum Admin machen{/if}</button>
+                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="active" data-value="{#if user.active}false{#else}true{/if}">{#if user.active}{msg:block}{#else}{msg:unblock}{/if}</button>
+                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="admin" data-value="{#if user.admin}false{#else}true{/if}">{#if user.admin}{msg:revokeAdmin}{#else}{msg:makeAdmin}{/if}</button>
             </td>
         </tr>
         {/for}
@@ -46,26 +46,28 @@
     </table>
 </div>
 
-<h2>Benutzer anlegen</h2>
+<h2>{msg:createUser}</h2>
 <form id="create" class="card p-5">
-    <label for="new-name">Name</label>
+    <label for="new-name">{msg:name}</label>
     <input id="new-name" class="field" maxlength="100" required>
-    <label for="new-email">E-Mail</label>
+    <label for="new-email">{msg:email}</label>
     <input id="new-email" class="field" type="email" maxlength="254" required>
+    <label for="new-language">{msg:languageLabel}</label>
+    <select id="new-language" class="field"><option value="de">Deutsch</option><option value="en">English</option></select>
     <label class="my-3 block"><input id="new-admin" type="checkbox"> Admin</label>
-    <button class="btn">Anlegen</button>
+    <button class="btn">{msg:create}</button>
 </form>
 
-<h2>Entschiedene Anträge</h2>
+<h2>{msg:decidedRequests}</h2>
 <div class="card overflow-x-auto">
     <table>
-        <thead><tr><th>Name</th><th>E-Mail</th><th>Entscheid</th><th>Kommentar</th></tr></thead>
+        <thead><tr><th>{msg:name}</th><th>{msg:email}</th><th>{msg:decision}</th><th>{msg:comment}</th></tr></thead>
         <tbody>
         {#for request in decided}
         <tr>
             <td>{request.name}</td>
             <td>{request.email}</td>
-            <td>{#if request.status.name() == 'APPROVED'}freigegeben{#else}abgelehnt{/if} von {request.decidedBy}, <time>{request.decidedAt}</time></td>
+            <td>{#if request.status.name() == 'APPROVED'}{msg:approvedBySmall}{#else}{msg:rejectedBySmall}{/if} {request.decidedBy}, <time>{request.decidedAt}</time></td>
             <td>{request.comment ?: ''}</td>
         </tr>
         {/for}
@@ -73,7 +75,12 @@
     </table>
 </div>
 
+<div id="texts" hidden data-locale="{msg:localeTag}"
+     data-last-admin="{msg:errorLastAdmin}"
+     data-decided="{msg:errorDecided}"
+     data-failed="{msg:errorFailed}"></div>
 <script>
+    const texts = document.getElementById('texts').dataset;
     const error = document.getElementById('error');
     async function send(method, path, body) {
         let status = 0;
@@ -85,9 +92,9 @@
             status = response.status;
         } catch (e) { /* reported below */ }
         error.textContent = status === 409 && path.startsWith('/users')
-            ? 'Der letzte aktive Admin kann nicht gesperrt oder herabgestuft werden.'
-            : status === 409 ? 'Der Antrag wurde bereits entschieden. Lade die Seite neu.'
-            : 'Die Änderung ist fehlgeschlagen (' + (status || 'keine Verbindung') + ').';
+            ? texts.lastAdmin
+            : status === 409 ? texts.decided
+            : texts.failed + (status ? ' (' + status + ')' : '');
         error.hidden = false;
         error.scrollIntoView();
     }
@@ -110,11 +117,12 @@
         send('POST', '/users', {
             name: document.getElementById('new-name').value,
             email: document.getElementById('new-email').value,
+            language: document.getElementById('new-language').value,
             admin: document.getElementById('new-admin').checked
         });
     });
     document.querySelectorAll('time').forEach(function (time) {
-        time.textContent = new Date(time.textContent).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' });
+        time.textContent = new Date(time.textContent).toLocaleString(texts.locale, { dateStyle: 'medium', timeStyle: 'short' });
     });
 </script>
 {/body}

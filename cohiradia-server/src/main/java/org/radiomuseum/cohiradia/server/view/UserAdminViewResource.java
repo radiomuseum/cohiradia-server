@@ -12,6 +12,7 @@ import org.radiomuseum.cohiradia.server.auth.AccessRequest;
 import org.radiomuseum.cohiradia.server.auth.AccessRequest.Status;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.User;
+import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.util.List;
 
@@ -22,6 +23,9 @@ public class UserAdminViewResource {
     @Inject
     AuthRepository repository;
 
+    @Inject
+    RequestLanguage language;
+
     @CheckedTemplate
     public static class Templates {
         public static native TemplateInstance users(List<AccessRequest> pending, List<AccessRequest> decided, List<User> users);
@@ -31,10 +35,10 @@ public class UserAdminViewResource {
     @Produces(MediaType.TEXT_HTML)
     public Response getUsers() {
         var requests = repository.requests();
-        return Response.ok(Templates.users(
+        return Response.ok(language.render(Templates.users(
                         requests.stream().filter(r -> r.status() == Status.PENDING).toList(),
                         requests.stream().filter(r -> r.status() != Status.PENDING).toList(),
-                        repository.users()).render(), MediaType.TEXT_HTML + ";charset=UTF-8")
+                        repository.users())), MediaType.TEXT_HTML + ";charset=UTF-8")
                 .header("Cache-Control", "no-store")
                 .header("X-Frame-Options", "DENY")
                 .build();

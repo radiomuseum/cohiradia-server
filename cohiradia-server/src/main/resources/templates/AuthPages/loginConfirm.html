@@ -1,0 +1,13 @@
+{#include base}
+{#title}{msg:signIn} | Cohiradia{/title}
+{#body}
+<section class="card form-card">
+    <h1>{msg:signIn}</h1>
+    <form method="post" action="/view/login/confirm">
+        <input type="hidden" name="token" value="{token}">
+        <label class="my-4 block"><input type="checkbox" name="remember" value="true"> {msg:keepSignedIn(rememberDays)}</label>
+        <button class="btn">{msg:signIn}</button>
+    </form>
+</section>
+{/body}
+{/include}

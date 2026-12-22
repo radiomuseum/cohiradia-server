@@ -1,16 +1,16 @@
 {#include base}
-{#title}Sign in | Cohiradia{/title}
+{#title}{msg:signIn} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
-    <h1>Sign in</h1>
-    <p class="text-muted">Enter your e-mail address. We will send you a link to sign in.</p>
+    <h1>{msg:signIn}</h1>
+    <p class="text-muted">{msg:loginIntro}</p>
     <form method="post" action="/view/login">
         <input type="hidden" name="next" value="{next}">
-        <label for="email">E-mail</label>
+        <label for="email">{msg:email}</label>
         <input id="email" class="field" type="email" name="email" maxlength="254" autocomplete="email" required autofocus>
-        <button class="btn">Send link</button>
+        <button class="btn">{msg:sendLink}</button>
     </form>
-    <p><a href="/view/access">No access yet? Request access</a></p>
+    <p><a href="/view/access">{msg:noAccessYet}</a></p>
 </section>
 {/body}
 {/include}

@@ -5,6 +5,8 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.AuthPages.Templates;
+import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -29,6 +31,15 @@ public class SessionService {
     ApplicationConfiguration config;
 
     @Inject
+    RequestLanguage language;
+
+    @Inject
+    AuthPages pages;
+
+    @Inject
+    AuthRepository repository;
+
+    @Inject
     SignatureService signatures;
 
     /**
@@ -36,14 +47,14 @@ public class SessionService {
      * survives closing the browser, otherwise the cookie is dropped with it.
      */
     public Response signIn(User user, SignInMethod method, String next, boolean remember) {
+        repository.setLanguage(user.id(), language.current());
         var lifetime = lifetime(method, remember);
         var cookie = cookie(signatures.session(user.id(), method, lifetime),
                 remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);
         var target = isLocalTarget(next) ? next : START_PAGE;
         // A download does not replace the page, so a plain redirect would leave the sign-in button on screen.
         var response = target.startsWith("/files/")
-                ? Response.fromResponse(AuthPages.message(200, "Signed in", "Your download starts now.",
-                        target, "Start the download again", true))
+                ? Response.fromResponse(pages.page(200, Templates.downloadStarting(target)))
                 : seeOther(target);
         return response.cookie(cookie).build();
     }

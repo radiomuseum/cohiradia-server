@@ -1,0 +1,18 @@
+{#switch language}
+{#case DE}
+Guten Tag
+
+Ihr Antrag auf Zugang zum Cohiradia-Archiv wurde nicht bewilligt.
+{#if comment}
+
+Kommentar: {comment}
+{/if}
+{#case EN}
+Hello
+
+Your request for access to the Cohiradia archive was not approved.
+{#if comment}
+
+Comment: {comment}
+{/if}
+{/switch}

@@ -1,0 +1,12 @@
+{#include base}
+{#title}{msg:accessConfirm} | Cohiradia{/title}
+{#body}
+<section class="card form-card">
+    <h1>{msg:accessConfirm}</h1>
+    <form method="post" action="/view/access/confirm">
+        <input type="hidden" name="token" value="{token}">
+        <button class="btn">{msg:submitRequest}</button>
+    </form>
+</section>
+{/body}
+{/include}

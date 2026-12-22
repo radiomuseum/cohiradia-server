@@ -1,0 +1,20 @@
+{#switch language}
+{#case DE}
+Guten Tag
+
+Mit dieser Adresse wurde Zugang zum Cohiradia-Archiv beantragt.
+Bitte bestätigen Sie den Antrag über diesen Link:
+{link}
+
+Der Link ist {validHours} Stunden gültig.
+Falls der Antrag nicht von Ihnen stammt, können Sie diese E-Mail ignorieren.
+{#case EN}
+Hello
+
+Someone requested access to the Cohiradia archive with this address.
+Open this link to confirm the request:
+{link}
+
+The link is valid for {validHours} hours.
+If this was not you, you can ignore this message.
+{/switch}

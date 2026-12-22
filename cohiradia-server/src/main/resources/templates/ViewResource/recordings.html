@@ -1,29 +1,29 @@
 {@java.util.List<org.radiomuseum.cohiradia.server.view.ViewResource$RecordingView> recordings}
 {@java.lang.Boolean admin}
 {#include base}
-{#title}Cohiradia Recordings (Radiomuseum.org){/title}
+{#title}{msg:recordings} | Cohiradia{/title}
 {#body}
 <header>
-    <h1>Cohiradia Recordings</h1>
-    <span class="count">{recordings.size()} recording{#if recordings.size() != 1}s{/if}</span>
+    <h1>Cohiradia {msg:recordings}</h1>
+    <span class="count">{msg:recordingCount(recordings.size)}</span>
     <nav class="flex items-center gap-3 text-sm">
-        {#if admin}<a href="/view/stats">Statistics</a><a href="/view/admin/users">Users</a>{/if}
-        <form method="post" action="/view/logout"><button class="btn btn-secondary btn-sm">Sign out</button></form>
+        {#if admin}<a href="/view/stats">{msg:statistics}</a><a href="/view/admin/users">{msg:users}</a>{/if}
+        <form method="post" action="/view/logout"><button class="btn btn-secondary btn-sm">{msg:signOut}</button></form>
     </nav>
 </header>
 
-<input type="search" id="filter" class="search" placeholder="Search recordings…" autocomplete="off" aria-label="Search recordings">
+<input type="search" id="filter" class="search" placeholder="{msg:searchRecordings}" autocomplete="off" aria-label="{msg:searchRecordings}">
 
 <div class="card">
     <table id="recordings">
         <thead>
             <tr>
-                <th>Recording</th>
-                <th class="num hide-sm">Center freq.</th>
-                <th class="num hide-sm">Sample rate</th>
-                <th class="num hide-sm">Recorded</th>
-                <th class="num hide-sm">Parts</th>
-                <th class="num">Size</th>
+                <th>{msg:recording}</th>
+                <th class="num hide-sm">{msg:centerFrequency}</th>
+                <th class="num hide-sm">{msg:sampleRate}</th>
+                <th class="num hide-sm">{msg:recorded}</th>
+                <th class="num hide-sm">{msg:parts}</th>
+                <th class="num">{msg:size}</th>
             </tr>
         </thead>
         <tbody>
@@ -41,7 +41,7 @@
             {/for}
         </tbody>
     </table>
-    <div class="empty" id="empty">No recordings match your search.</div>
+    <div class="empty" id="empty">{msg:noMatch}</div>
 </div>
 
 <script>

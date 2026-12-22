@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.auth.AccessRequest.Status;
+import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.sqlite.SQLiteDataSource;
 
 import java.io.IOException;
@@ -74,12 +75,12 @@ public class AuthRepository {
         update("""
                 CREATE TABLE IF NOT EXISTS users (
                   id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
-                  admin INTEGER NOT NULL, active INTEGER NOT NULL,
+                  admin INTEGER NOT NULL, active INTEGER NOT NULL, language TEXT NOT NULL,
                   created_at TEXT NOT NULL, created_by TEXT NOT NULL)""");
         update("""
                 CREATE TABLE IF NOT EXISTS access_requests (
                   id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, name TEXT NOT NULL,
-                  reason TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                  reason TEXT NOT NULL, status TEXT NOT NULL, language TEXT NOT NULL, created_at TEXT NOT NULL,
                   decided_at TEXT, decided_by TEXT, comment TEXT)""");
         update("""
                 CREATE TABLE IF NOT EXISTS tokens (
@@ -105,7 +106,7 @@ public class AuthRepository {
             Log.warn("No active admin exists. Set rmorg.auth.initial-admin to create one.");
             return;
         }
-        saveUser(email, email, true, "initial-admin");
+        saveUser(email, email, true, Language.DE, "initial-admin");
         Log.info("Created the initial admin from rmorg.auth.initial-admin.");
     }
 
@@ -133,11 +134,12 @@ public class AuthRepository {
     }
 
     /** Creates the user, or reactivates an existing one; never takes admin rights away. */
-    public synchronized User saveUser(String email, String name, boolean admin, String by) {
+    public synchronized User saveUser(String email, String name, boolean admin, Language language, String by) {
         update("""
-                INSERT INTO users (email, name, admin, active, created_at, created_by) VALUES (?, ?, ?, 1, ?, ?)
-                ON CONFLICT (email) DO UPDATE SET active = 1, admin = max(admin, excluded.admin)""",
-                normalize(email), name, admin ? 1 : 0, Instant.now().toString(), by);
+                INSERT INTO users (email, name, admin, active, language, created_at, created_by) VALUES (?, ?, ?, 1, ?, ?, ?)
+                ON CONFLICT (email) DO UPDATE SET active = 1, admin = max(admin, excluded.admin),
+                  language = excluded.language""",
+                normalize(email), name, admin ? 1 : 0, language.code(), Instant.now().toString(), by);
         var user = query("SELECT * FROM users WHERE email = ?", AuthRepository::toUser, normalize(email)).get(0);
         users.put(user.id(), user);
         return user;
@@ -150,7 +152,7 @@ public class AuthRepository {
             return Optional.empty();
         }
         var changed = new User(id, user.email(), user.name(), admin == null ? user.admin() : admin,
-                active == null ? user.active() : active, user.createdAt(), user.createdBy());
+                active == null ? user.active() : active, user.language(), user.createdAt(), user.createdBy());
         boolean losesAdmin = user.active() && user.admin() && !(changed.active() && changed.admin());
         if (losesAdmin && activeAdmins().size() == 1) {
             throw new LastAdminException();
@@ -161,14 +163,21 @@ public class AuthRepository {
         return Optional.of(changed);
     }
 
+    /** Mails to the user follow the language of their last sign-in. */
+    public synchronized void setLanguage(long id, Language language) {
+        update("UPDATE users SET language = ? WHERE id = ?", language.code(), id);
+        users.computeIfPresent(id, (key, user) -> new User(id, user.email(), user.name(), user.admin(),
+                user.active(), language, user.createdAt(), user.createdBy()));
+    }
+
     // ---------- Access requests ----------
 
     /** Stores an unverified request, replacing an earlier unverified one of the same address. */
-    public synchronized long addRequest(String email, String name, String reason) {
+    public synchronized long addRequest(String email, String name, String reason, Language language) {
         var normalized = normalize(email);
         update("DELETE FROM access_requests WHERE email = ? AND status = ?", normalized, Status.UNVERIFIED.name());
-        update("INSERT INTO access_requests (email, name, reason, status, created_at) VALUES (?, ?, ?, ?, ?)",
-                normalized, name, reason, Status.UNVERIFIED.name(), Instant.now().toString());
+        update("INSERT INTO access_requests (email, name, reason, status, language, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                normalized, name, reason, Status.UNVERIFIED.name(), language.code(), Instant.now().toString());
         return query("SELECT last_insert_rowid()", row -> row.getLong(1)).get(0);
     }
 
@@ -196,7 +205,7 @@ public class AuthRepository {
         }
         var request = findRequest(id);
         if (approve) {
-            request.ifPresent(r -> saveUser(r.email(), r.name(), false, by));
+            request.ifPresent(r -> saveUser(r.email(), r.name(), false, r.language(), by));
         }
         return request;
     }
@@ -279,15 +288,19 @@ public class AuthRepository {
         }
     }
 
+    private static Language language(ResultSet row) throws SQLException {
+        return Language.of(row.getString("language")).orElse(Language.EN);
+    }
+
     private static User toUser(ResultSet row) throws SQLException {
         return new User(row.getLong("id"), row.getString("email"), row.getString("name"),
-                row.getInt("admin") == 1, row.getInt("active") == 1,
+                row.getInt("admin") == 1, row.getInt("active") == 1, language(row),
                 row.getString("created_at"), row.getString("created_by"));
     }
 
     private static AccessRequest toRequest(ResultSet row) throws SQLException {
         return new AccessRequest(row.getLong("id"), row.getString("email"), row.getString("name"),
-                row.getString("reason"), Status.valueOf(row.getString("status")), row.getString("created_at"),
+                row.getString("reason"), Status.valueOf(row.getString("status")), language(row), row.getString("created_at"),
                 row.getString("decided_at"), row.getString("decided_by"), row.getString("comment"));
     }
 }

@@ -14,6 +14,7 @@ import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.server.auth.AuthMechanism;
+import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.time.ZonedDateTime;
@@ -48,6 +49,9 @@ public class ViewResource {
     @Inject
     SecurityIdentity identity;
 
+    @Inject
+    RequestLanguage language;
+
     @CheckedTemplate(requireTypeSafeExpressions = false)
     public static class Templates {
         public static native TemplateInstance recording(RecordingView recording, String waveName);
@@ -57,23 +61,23 @@ public class ViewResource {
     @GET
     @Path("/{id}")
     @Produces(MediaType.TEXT_HTML)
-    public TemplateInstance getRecording(@PathParam("id") int id) {
+    public String getRecording(@PathParam("id") int id) {
         var descriptor = cache.getDescriptor(id);
         if (descriptor == null) {
             throw new NotFoundException("Unknown recording: " + id);
         }
-        return Templates.recording(view(descriptor), DatFilename.generate(descriptor).replace(".dat", ""));
+        return language.render(Templates.recording(view(descriptor), DatFilename.generate(descriptor).replace(".dat", "")));
     }
 
     /** All recordings, newest first. */
     @GET
     @Path("/")
     @Produces(MediaType.TEXT_HTML)
-    public TemplateInstance getRecordings() {
+    public String getRecordings() {
         var recordings = cache.getAllDescriptors().map(this::view)
                 .sorted(Comparator.comparing(RecordingView::recorded, Comparator.nullsFirst(Comparator.naturalOrder())).reversed())
                 .toList();
-        return Templates.recordings(recordings, identity.hasRole(AuthMechanism.ROLE_ADMIN));
+        return language.render(Templates.recordings(recordings, identity.hasRole(AuthMechanism.ROLE_ADMIN)));
     }
 
     private RecordingView view(RecordingDescriptor descriptor) {

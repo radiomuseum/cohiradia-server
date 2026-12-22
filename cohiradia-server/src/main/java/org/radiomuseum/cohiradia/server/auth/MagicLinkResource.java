@@ -13,6 +13,8 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.AuthPages.Templates;
+import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 /** The login page with the magic-link form, and the page its mails link to. */
 @Path("/view/login")
@@ -27,6 +29,12 @@ public class MagicLinkResource {
     SessionService sessions;
 
     @Inject
+    RequestLanguage language;
+
+    @Inject
+    AuthPages pages;
+
+    @Inject
     RateLimiter limiter;
 
     @Inject
@@ -34,26 +42,24 @@ public class MagicLinkResource {
 
     @GET
     public Response form(@QueryParam("next") String next) {
-        return AuthPages.login(next);
+        return pages.page(200, Templates.login(SessionService.isLocalTarget(next) ? next : ""));
     }
 
     @POST
     public Response request(@FormParam("email") String email, @FormParam("next") String next,
                             @Context HttpServerRequest request) {
         if (!limiter.allowClient(request)) {
-            return AuthPages.tooManyRequests();
+            return pages.page(429, Templates.tooManyRequests());
         }
-        magicLinks.request(email, next);
-        return AuthPages.message(200, "Check your mailbox",
-                "If this address has access, we have sent a sign-in link to it. The link is valid for 15 minutes.",
-                "/view/access", "No access yet? Request access");
+        magicLinks.request(email, next, language.current());
+        return pages.page(200, Templates.loginSent(MagicLinkService.VALIDITY.toMinutes()));
     }
 
     @GET
     @Path("/confirm")
     public Response confirmation(@QueryParam("token") String token) {
-        return AuthPages.confirm("Sign in", "/view/login/confirm", token, "Sign in",
-                config.rememberedSessionLifetime().toDays());
+        return pages.page(200, Templates.loginConfirm(token == null ? "" : token,
+                config.rememberedSessionLifetime().toDays()));
     }
 
     @POST
@@ -61,7 +67,6 @@ public class MagicLinkResource {
     public Response confirm(@FormParam("token") String token, @FormParam("remember") boolean remember) {
         return magicLinks.confirm(token)
                 .map(confirmed -> sessions.signIn(confirmed.user(), SignInMethod.MAGIC_LINK, confirmed.next(), remember))
-                .orElseGet(() -> AuthPages.message(400, "Link not valid",
-                        "This sign-in link has expired or was already used.", "/view/login", "Request a new link"));
+                .orElseGet(() -> pages.page(400, Templates.loginInvalid()));
     }
 }

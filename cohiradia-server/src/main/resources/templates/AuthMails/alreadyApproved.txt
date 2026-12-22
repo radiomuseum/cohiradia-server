@@ -1,0 +1,18 @@
+{#switch language}
+{#case DE}
+Guten Tag
+
+Mit dieser Adresse wurde Zugang zum Cohiradia-Archiv beantragt.
+Sie ist bereits freigeschaltet. Hier melden Sie sich an:
+{link}
+
+Falls der Antrag nicht von Ihnen stammt, können Sie diese E-Mail ignorieren.
+{#case EN}
+Hello
+
+Someone requested access to the Cohiradia archive with this address.
+It already has access. Sign in here:
+{link}
+
+If this was not you, you can ignore this message.
+{/switch}

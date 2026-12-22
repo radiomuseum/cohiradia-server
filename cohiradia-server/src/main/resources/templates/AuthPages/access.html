@@ -1,20 +1,28 @@
 {#include base}
-{#title}Request access | Cohiradia{/title}
+{#title}{msg:requestAccess} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
-    <h1>Request access</h1>
-    <p class="text-muted">An administrator reviews every request. You will receive the decision by e-mail.</p>
-    {#if error}<p class="form-error" role="alert">{error}</p>{/if}
+    <h1>{msg:requestAccess}</h1>
+    <p class="text-muted">{msg:accessIntro}</p>
+    {#if error}
+    <p class="form-error" role="alert">
+        {#switch error}
+        {#case NAME}{msg:nameInvalid}
+        {#case EMAIL}{msg:emailInvalid}
+        {#case REASON}{msg:reasonInvalid(maxReason)}
+        {/switch}
+    </p>
+    {/if}
     <form method="post" action="/view/access">
-        <label for="name">Name</label>
-        <input id="name" class="field" name="name" value="{name}" maxlength="100" autocomplete="name" required>
-        <label for="email">E-mail</label>
+        <label for="name">{msg:name}</label>
+        <input id="name" class="field" name="name" value="{name}" maxlength="{maxName}" autocomplete="name" required>
+        <label for="email">{msg:email}</label>
         <input id="email" class="field" type="email" name="email" value="{email}" maxlength="254" autocomplete="email" required>
-        <label for="reason">Why do you need access?</label>
-        <textarea id="reason" class="field" name="reason" rows="5" maxlength="2000" required>{reason}</textarea>
-        <button class="btn">Request access</button>
+        <label for="reason">{msg:reasonLabel}</label>
+        <textarea id="reason" class="field" name="reason" rows="5" maxlength="{maxReason}" required>{reason}</textarea>
+        <button class="btn">{msg:requestAccess}</button>
     </form>
-    <p><a href="/view/login">Already have access? Sign in</a></p>
+    <p><a href="/view/login">{msg:alreadyAccess}</a></p>
 </section>
 {/body}
 {/include}

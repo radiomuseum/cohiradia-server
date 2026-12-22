@@ -2,9 +2,9 @@
 {@java.lang.String waveName}
 {#let descriptor=recording.descriptor}
 {#include base}
-{#title}{recording.title} — Cohiradia Recording{/title}
+{#title}{recording.title} | Cohiradia{/title}
 {#body}
-<a class="back-link" href="./">← All recordings</a>
+<a class="back-link" href="./">← {msg:allRecordings}</a>
 
 <header>
     <h1>{recording.title}</h1>
@@ -14,14 +14,14 @@
 
 <section class="card">
     <div class="meta-grid">
-        <div><span class="label">Center frequency</span><span class="value">{recording.centerFrequencyKhz} kHz</span></div>
-        <div><span class="label">Sample rate</span><span class="value">{descriptor.sampleRate()} S/s</span></div>
-        <div><span class="label">Recorded</span><span class="value">{recording.recordedFormatted}</span></div>
-        <div><span class="label">Total size</span><span class="value">{descriptor.sizeAsGB()} GB</span></div>
+        <div><span class="label">{msg:centerFrequency}</span><span class="value">{recording.centerFrequencyKhz} kHz</span></div>
+        <div><span class="label">{msg:sampleRate}</span><span class="value">{descriptor.sampleRate()} S/s</span></div>
+        <div><span class="label">{msg:recorded}</span><span class="value">{recording.recordedFormatted}</span></div>
+        <div><span class="label">{msg:totalSize}</span><span class="value">{descriptor.sizeAsGB()} GB</span></div>
     </div>
 </section>
 
-<h2>IQ-wav format <span class="hint">for RFCorder V2.0 / COHIWizard / SDRUno / SDR#</span></h2>
+<h2>{msg:formatWav} <span class="hint">{msg:forSoftware} RFCorder V2.0 / COHIWizard / SDRUno / SDR#</span></h2>
 <div class="card">
     {#for part in descriptor.parts()}
     <a class="download" href="/files/wav/{descriptor.id()}?part={descriptor.parts().indexOf(part)}">
@@ -36,7 +36,7 @@
     {/for}
 </div>
 
-<h2>IQ-wav format, zipped <span class="hint">single download</span></h2>
+<h2>{msg:formatZip} <span class="hint">{msg:singleDownload}</span></h2>
 <div class="card">
     <a class="download" href="/files/wavzip/{descriptor.id()}">
         <span class="download-name">{waveName}.zip</span>
@@ -44,7 +44,7 @@
     </a>
 </div>
 
-<h2>RFCorder v1.2 format</h2>
+<h2>{msg:formatDat}</h2>
 <div class="card">
     <a class="download" href="/files/dat/{descriptor.id()}">
         <span class="download-name">{waveName}.dat</span>

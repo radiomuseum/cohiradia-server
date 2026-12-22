@@ -17,6 +17,7 @@ import org.radiomuseum.cohiradia.server.auth.AccessRequest;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.AccessService;
 import org.radiomuseum.cohiradia.server.auth.User;
+import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.util.List;
 
@@ -26,7 +27,7 @@ import java.util.List;
 @Consumes(MediaType.APPLICATION_JSON)
 public class UserAdminResource {
 
-    public record NewUser(String email, String name, boolean admin) {
+    public record NewUser(String email, String name, boolean admin, Language language) {
     }
 
     /** Absent fields stay unchanged. */
@@ -59,7 +60,8 @@ public class UserAdminResource {
             throw new BadRequestException("invalid email");
         }
         var name = user.name() == null || user.name().isBlank() ? user.email().trim() : user.name().trim();
-        return access.createUser(user.email(), name, user.admin(), caller());
+        return access.createUser(user.email(), name, user.admin(),
+                user.language() == null ? Language.EN : user.language(), caller());
     }
 
     @PATCH

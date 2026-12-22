@@ -1,0 +1,12 @@
+{#switch language}
+{#case DE}
+Guten Tag
+
+Sie haben jetzt Zugang zum Cohiradia-Archiv. Melden Sie sich mit dieser E-Mail-Adresse an:
+{link}
+{#case EN}
+Hello
+
+You now have access to the Cohiradia archive. Sign in with this e-mail address:
+{link}
+{/switch}

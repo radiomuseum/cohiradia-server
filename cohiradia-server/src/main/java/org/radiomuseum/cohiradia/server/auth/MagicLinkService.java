@@ -3,6 +3,7 @@ package org.radiomuseum.cohiradia.server.auth;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository.Purpose;
+import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -11,7 +12,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class MagicLinkService {
 
-    private static final Duration VALIDITY = Duration.ofMinutes(15);
+    static final Duration VALIDITY = Duration.ofMinutes(15);
 
     /** The proven user and the page they wanted, null for none. */
     public record Confirmed(User user, String next) {
@@ -30,11 +31,11 @@ public class MagicLinkService {
     RateLimiter limiter;
 
     /** Mails a link if the address belongs to an active user; never tells the caller whether it does. */
-    public void request(String email, String next) {
+    public void request(String email, String next, Language language) {
         repository.findUser(email).filter(User::active)
                 .filter(user -> limiter.allowAddress("login", user.email()))
-                .ifPresent(user -> mails.loginLink(user.email(), tokens.issue(Purpose.LOGIN, user.id(),
-                        SessionService.isLocalTarget(next) ? next : null, VALIDITY)));
+                .ifPresent(user -> mails.loginLink(user.email(), language, tokens.issue(Purpose.LOGIN, user.id(),
+                        SessionService.isLocalTarget(next) ? next : null, VALIDITY), VALIDITY));
     }
 
     public Optional<Confirmed> confirm(String token) {

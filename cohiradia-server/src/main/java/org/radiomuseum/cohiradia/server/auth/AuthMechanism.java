@@ -12,6 +12,8 @@ import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.i18n.Language;
+import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -99,6 +101,13 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
                 expected.getBytes(StandardCharsets.UTF_8), provided.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** The language of the requested page applies to the login, too, but must not override a switch made there. */
+    private static String loginPage(RoutingContext context) {
+        var target = RequestLanguage.withoutLanguage(context.request().uri());
+        return "/view/login?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8)
+                + Language.of(context.queryParams().get("lang")).map(language -> "&lang=" + language.code()).orElse("");
+    }
+
     /** Browsers opening a page or a download go to the login form, everything else gets a 401. */
     @Override
     public Uni<ChallengeData> getChallenge(RoutingContext context) {
@@ -107,8 +116,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
                 && accept != null && accept.contains("text/html")
                 && SessionService.isLocalTarget(context.request().uri());
         return Uni.createFrom().item(browser
-                ? new ChallengeData(303, "Location", "/view/login?next="
-                        + URLEncoder.encode(context.request().uri(), StandardCharsets.UTF_8))
+                ? new ChallengeData(303, "Location", loginPage(context))
                 : new ChallengeData(401, null, null));
     }
 }

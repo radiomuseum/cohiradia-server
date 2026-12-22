@@ -1,16 +1,16 @@
 {#include base}
-{#title}Cohiradia Download-Statistik{/title}
+{#title}{msg:statsTitle} | Cohiradia{/title}
 {#body}
 <header>
     <div>
-        <h1>Download-Statistik</h1>
-        <a class="back-link" href="/view/recordings/">← Aufnahmen</a>
+        <h1>{msg:statsTitle}</h1>
+        <a class="back-link" href="/view/recordings/">← {msg:recordings}</a>
     </div>
     <div id="presets" class="inline-flex rounded-full border border-line bg-surface p-1">
-        <button class="preset-btn" data-preset="30d">30 T</button>
+        <button class="preset-btn" data-preset="30d">{msg:statsDays}</button>
         <button class="preset-btn" data-preset="3m">3 M</button>
         <button class="preset-btn" data-preset="12m">12 M</button>
-        <button class="preset-btn" data-preset="all">Alle</button>
+        <button class="preset-btn" data-preset="all">{msg:statsAll}</button>
     </div>
 </header>
 
@@ -23,52 +23,52 @@
     </div>
     <div class="card p-5">
         <div id="kpi-recordings" class="text-3xl font-bold tabular-nums">–</div>
-        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">Aufnahmen</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">{msg:recordings}</div>
     </div>
     <div class="card p-5">
         <div id="kpi-bytes" class="text-3xl font-bold tabular-nums">–</div>
-        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">Volumen</div>
+        <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">{msg:statsVolume}</div>
     </div>
     <div class="card p-5">
         <div id="kpi-trend" class="text-3xl font-bold tabular-nums">–</div>
-        <div id="kpi-trend-label" class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">vs. Vorperiode</div>
+        <div id="kpi-trend-label" class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">{msg:statsPreviousPeriod}</div>
     </div>
 </div>
 
 <div class="card mt-4 p-5">
     <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <div class="font-semibold">Zeitverlauf <span id="hero-granularity" class="text-sm font-normal text-muted"></span></div>
-        <div id="hero-hint" class="text-xs text-muted">Balken anklicken, um den Zeitraum einzugrenzen</div>
+        <div class="font-semibold">{msg:statsTimeline} <span id="hero-granularity" class="text-sm font-normal text-muted"></span></div>
+        <div id="hero-hint" class="text-xs text-muted">{msg:statsHint}</div>
     </div>
     <div id="chart-hero" class="chart"></div>
 </div>
 
 <div class="card mt-4">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div class="font-semibold">Aufnahmen <span id="table-range" class="text-sm font-normal text-muted"></span></div>
-        <input id="table-search" type="search" placeholder="Aufnahme suchen …"
+        <div class="font-semibold">{msg:recordings} <span id="table-range" class="text-sm font-normal text-muted"></span></div>
+        <input id="table-search" type="search" placeholder="{msg:searchRecordings}"
                class="w-56 rounded-full border border-line bg-page px-4 py-1.5 text-sm outline-none focus:border-accent"/>
     </div>
     <table id="table">
         <thead>
             <tr>
-                <th>Aufnahme</th>
+                <th>{msg:recording}</th>
                 <th class="w-1/3">Downloads</th>
                 <th class="num hide-sm">wav</th>
                 <th class="num hide-sm">zip</th>
                 <th class="num hide-sm">dat</th>
-                <th class="num">Summe</th>
+                <th class="num">{msg:statsTotal}</th>
             </tr>
         </thead>
         <tbody></tbody>
     </table>
-    <div id="table-empty" class="hidden px-5 py-8 text-center text-muted">Keine Downloads im gewählten Zeitraum.</div>
+    <div id="table-empty" class="hidden px-5 py-8 text-center text-muted">{msg:statsEmpty}</div>
 </div>
 
 <section id="detail" class="mt-4 hidden">
     <div class="mb-2 flex items-center justify-between">
         <div class="font-semibold">Detail <span id="detail-name" class="font-normal text-muted"></span></div>
-        <button id="detail-close" class="cursor-pointer text-sm text-muted hover:text-ink">Schliessen ✕</button>
+        <button id="detail-close" class="cursor-pointer text-sm text-muted hover:text-ink">{msg:close} ✕</button>
     </div>
     <div class="chart-grid !mt-0">
         <div class="card p-4"><div id="chart-detail-series" class="chart chart-sm"></div></div>
@@ -77,10 +77,24 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<div id="texts" hidden data-locale="{msg:localeTag}"
+     data-week="{msg:statsWeek}"
+     data-period="{msg:statsPeriod}"
+     data-previous-period="{msg:statsPreviousPeriod}"
+     data-new="{msg:statsNew}"
+     data-monthly="{msg:statsMonthly}"
+     data-weekly="{msg:statsWeekly}"
+     data-daily="{msg:statsDaily}"
+     data-whole-period="{msg:statsWholePeriod}"
+     data-in-period="{msg:statsInPeriod}"
+     data-by-format="{msg:statsByFormat}"
+     data-remove-filter="{msg:statsRemoveFilter}"></div>
 <script>
 {|
 (function () {
     'use strict';
+
+    const texts = document.getElementById('texts').dataset;
 
     // ---------- Theme ----------
     const css = getComputedStyle(document.documentElement);
@@ -116,10 +130,10 @@
         return jan4.toISOString().substring(0, 10);
     }
 
-    const MONTH_FMT = new Intl.DateTimeFormat('de-CH', { month: 'long', year: 'numeric' });
-    const DAY_FMT = new Intl.DateTimeFormat('de-CH', { day: 'numeric', month: 'short' });
+    const MONTH_FMT = new Intl.DateTimeFormat(texts.locale, { month: 'long', year: 'numeric' });
+    const DAY_FMT = new Intl.DateTimeFormat(texts.locale, { day: 'numeric', month: 'short' });
     function monthLabel(b) { return MONTH_FMT.format(new Date(b + '-01T00:00:00Z')); }
-    function weekLabel(b) { return 'KW ' + (+b.substring(6)) + ' ' + b.substring(0, 4); }
+    function weekLabel(b) { return texts.week + ' ' + (+b.substring(6)) + ' ' + b.substring(0, 4); }
     function dayLabel(b) { return DAY_FMT.format(new Date(b + 'T00:00:00Z')); }
     function bucketLabel(b, granularity) {
         return granularity === 'month' ? monthLabel(b) : granularity === 'week' ? weekLabel(b) : dayLabel(b);
@@ -180,7 +194,7 @@
 
     // ---------- Rendering ----------
     function fmtGB(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(1) + ' GB'; }
-    function fmtCount(n) { return Number(n || 0).toLocaleString('de-CH'); }
+    function fmtCount(n) { return Number(n || 0).toLocaleString(texts.locale); }
     function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -203,7 +217,7 @@
         chips.forEach(function (c) {
             const el = document.createElement('span');
             el.className = 'chip';
-            el.innerHTML = escapeHtml(c.label) + ' <button aria-label="Filter entfernen">✕</button>';
+            el.innerHTML = escapeHtml(c.label) + ' <button aria-label="' + escapeHtml(texts.removeFilter) + '">✕</button>';
             el.querySelector('button').addEventListener('click', function () { c.clear(); refresh(); });
             box.appendChild(el);
         });
@@ -223,14 +237,14 @@
             trend.textContent = overview.firstEvent
                 ? overview.firstEvent.substring(0, 10) + ' – ' + overview.lastEvent.substring(0, 10) : '–';
             trend.classList.add('!text-base');
-            label.textContent = 'Zeitraum';
+            label.textContent = texts.period;
             return;
         }
         trend.classList.remove('!text-base');
-        label.textContent = 'vs. Vorperiode';
+        label.textContent = texts.previousPeriod;
         const prev = prevOverview ? prevOverview.totalDownloads : 0;
         if (!prev) {
-            trend.textContent = overview.totalDownloads > 0 ? 'neu' : '–';
+            trend.textContent = overview.totalDownloads > 0 ? texts.new : '–';
             return;
         }
         const pct = Math.round((overview.totalDownloads - prev) / prev * 100);
@@ -240,7 +254,7 @@
     }
 
     function renderHero(series, granularity) {
-        const granLabels = { month: 'monatlich', week: 'wöchentlich', day: 'täglich' };
+        const granLabels = { month: texts.monthly, week: texts.weekly, day: texts.daily };
         document.getElementById('hero-granularity').textContent = '· ' + granLabels[granularity];
         document.getElementById('hero-hint').classList.toggle('hidden', granularity === 'day');
         heroChart.setOption({
@@ -313,7 +327,7 @@
     }
 
     function renderTableRange(range) {
-        let label = 'im gesamten Zeitraum';
+        let label = texts.wholePeriod;
         if (state.week) label = weekLabel(state.week);
         else if (state.month) label = monthLabel(state.month);
         else if (range.from) label = dayLabel(range.from) + ' – ' + dayLabel(range.to);
@@ -342,7 +356,7 @@
         const granularity = currentGranularity;
         api('/downloads/series', Object.assign({ granularity: granularity, id: id }, currentParams)).then(function (series) {
             detailSeriesChart.setOption({
-                title: { text: 'Downloads im Zeitraum', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
+                title: { text: texts.inPeriod, left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
                 grid: { left: 40, right: 8, top: 40, bottom: 40 },
                 tooltip: {
                     trigger: 'axis',
@@ -362,7 +376,7 @@
             agg[b.format] = (agg[b.format] || 0) + b.count;
         });
         detailFormatChart.setOption({
-            title: { text: 'Nach Format', left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
+            title: { text: texts.byFormat, left: 0, top: 0, textStyle: { color: textColor, fontSize: 13 } },
             tooltip: { trigger: 'item' },
             legend: { bottom: 0, textStyle: { color: textColor } },
             color: palette,

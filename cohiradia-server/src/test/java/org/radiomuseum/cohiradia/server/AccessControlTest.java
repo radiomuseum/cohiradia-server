@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.SessionService;
+import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -72,7 +73,8 @@ class AccessControlTest {
                 .header("Location", "/view/login?next=%2Fview%2Frecordings%2F100");
         browser().get(WAV + "?part=0").then().statusCode(303);
         given().get("/view/login?next=/view/recordings/100").then().body(containsString("value=\"/view/recordings/100\""));
-        given().get("/view/login?next=//evil.example").then().body(not(containsString("evil")));
+        given().get("/view/login?next=//evil.example").then()
+                .body(containsString("name=\"next\" value=\"\"")).body(not(containsString("=\"//evil")));
     }
 
     @Test
@@ -309,6 +311,31 @@ class AccessControlTest {
     }
 
     @Test
+    void mailsAreRenderedAsPlainText() {
+        var email = randomEmail();
+        requestAccess(email, "O'Neil & <Co>", "first line\nsecond \"line\"");
+        assertThat(mailbox.getMailsSentTo(email).get(0).getText()).contains("valid for 24 hours").doesNotContain("O'Neil");
+        form().formParam("token", mailedToken(email)).post("/view/access/confirm");
+        assertThat(mailbox.getMailsSentTo(ADMIN_EMAIL).get(0).getText())
+                .contains("Name: O'Neil & <Co>\n", "first line\nsecond \"line\"\n", ORIGIN + "/view/admin/users\n");
+
+        mailbox.clear();
+        as(1).header("Origin", ORIGIN).contentType("application/json").body("{\"approve\":false,\"comment\":\"Too short & vague\"}")
+                .post("/api/admin/access-requests/" + requestId(email) + "/decision");
+        assertThat(mailbox.getMailsSentTo(email).get(0).getText())
+                .isEqualTo("Hello\n\nYour request for access to the Cohiradia archive was not approved.\n\nComment: Too short & vague\n");
+    }
+
+    @Test
+    void formErrorsNameTheField() {
+        form().formParam("name", "").post("/view/access").then().statusCode(400).body(containsString("enter your name"));
+        form().formParam("name", "A").formParam("email", "x").post("/view/access").then().body(containsString("valid e-mail"));
+        form().formParam("name", "A").formParam("email", "a@example.org").post("/view/access").then()
+                .body(containsString("at most 2000 characters")).body(containsString("value=\"a@example.org\""));
+        given().get("/view/access").then().body(not(containsString("form-error")));
+    }
+
+    @Test
     void lastAdminCannotBeRemoved() {
         changeUser(1, "{\"admin\":false}").then().statusCode(409);
         changeUser(1, "{\"active\":false}").then().statusCode(409);
@@ -338,7 +365,7 @@ class AccessControlTest {
     }
 
     private long newUser() {
-        return repository.saveUser(randomEmail(), "Test", false, "test").id();
+        return repository.saveUser(randomEmail(), "Test", false, Language.EN, "test").id();
     }
 
     private static String signedLink(long userId, String url) {

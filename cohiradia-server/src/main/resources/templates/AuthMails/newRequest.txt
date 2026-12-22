@@ -1,0 +1,28 @@
+{#switch language}
+{#case DE}
+Hallo
+
+Es liegt ein neuer Zugangsantrag vor.
+
+Name: {request.name}
+E-Mail: {request.email}
+
+Begründung:
+{request.reason}
+
+Antrag bearbeiten:
+{link}
+{#case EN}
+Hello
+
+There is a new access request.
+
+Name: {request.name}
+E-mail: {request.email}
+
+Reason:
+{request.reason}
+
+Decide on the request:
+{link}
+{/switch}
