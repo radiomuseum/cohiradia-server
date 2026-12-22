@@ -38,9 +38,14 @@ class AdminApiTest {
     void operationalEndpointsAreGoneFromTheMetadataApi() {
         // The old paths must not exist anymore (404 for unmatched, 405 when a path template
         // like /{id} matches but the method does not).
-        post("/api/metadata/reload").then().statusCode(oneOf(404, 405));
-        post("/api/metadata/import").then().statusCode(oneOf(404, 405));
-        post("/api/metadata/index-checksums").then().statusCode(oneOf(404, 405));
+        asAdmin().post("/api/metadata/reload").then().statusCode(oneOf(404, 405));
+        asAdmin().post("/api/metadata/import").then().statusCode(oneOf(404, 405));
+        asAdmin().post("/api/metadata/index-checksums").then().statusCode(oneOf(404, 405));
+    }
+
+    private static io.restassured.specification.RequestSpecification asAdmin() {
+        return given().cookie(SignedIn.COOKIE, SignedIn.session(1))
+                .header("Origin", "https://cohiradia.radiomuseum.org");
     }
 
     @Test

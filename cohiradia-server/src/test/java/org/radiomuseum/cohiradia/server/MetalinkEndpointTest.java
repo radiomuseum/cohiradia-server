@@ -4,6 +4,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.radiomuseum.cohiradia.meta.utils.FileChecksums;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -23,6 +24,7 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
  */
 @QuarkusTest
 @QuarkusTestResource(TestDataResource.class)
+@ExtendWith(SignedIn.class)
 class MetalinkEndpointTest {
 
     @Test
@@ -52,7 +54,8 @@ class MetalinkEndpointTest {
             assertThat(((Element) file.getElementsByTagName("hash").item(0)).getAttribute("type"))
                     .isEqualTo("sha-256");
             assertThat(file.getElementsByTagName("url").item(0).getTextContent())
-                    .isEqualTo("https://cohiradia.radiomuseum.org/files/wav/" + RECORDING_ID + "?part=" + i);
+                    .startsWith("https://cohiradia.radiomuseum.org/files/wav/" + RECORDING_ID + "?part=" + i + "&u=1&exp=")
+                    .contains("&sig=");
         }
     }
 

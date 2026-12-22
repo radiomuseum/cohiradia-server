@@ -2,11 +2,15 @@ package org.radiomuseum.cohiradia.server;
 
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Map;
 
 import static io.restassured.RestAssured.get;
 import static io.restassured.RestAssured.given;
@@ -20,7 +24,17 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
  */
 @QuarkusTest
 @QuarkusTestResource(TestDataResource.class)
+@ExtendWith(SignedIn.class)
+@TestProfile(TorrentEndpointTest.TorrentEnabled.class)
 class TorrentEndpointTest {
+
+    /** Torrents are off by default, see AccessControlTest. */
+    public static class TorrentEnabled implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("rmorg.torrent.enabled", "true");
+        }
+    }
 
     @Test
     void indexerGeneratesTorrentAndWebSeedServesTheBytes() throws Exception {

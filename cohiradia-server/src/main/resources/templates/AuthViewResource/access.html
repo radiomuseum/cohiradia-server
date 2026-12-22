@@ -1,0 +1,20 @@
+{#include base}
+{#title}Request access | Cohiradia{/title}
+{#body}
+<section class="card form-card">
+    <h1>Request access</h1>
+    <p class="text-muted">An administrator reviews every request. You will receive the decision by e-mail.</p>
+    {#if error}<p class="form-error" role="alert">{error}</p>{/if}
+    <form method="post" action="/view2/access">
+        <label for="name">Name</label>
+        <input id="name" class="field" name="name" value="{name}" maxlength="100" autocomplete="name" required>
+        <label for="email">E-mail</label>
+        <input id="email" class="field" type="email" name="email" value="{email}" maxlength="254" autocomplete="email" required>
+        <label for="reason">Why do you need access?</label>
+        <textarea id="reason" class="field" name="reason" rows="5" maxlength="2000" required>{reason}</textarea>
+        <button class="btn">Request access</button>
+    </form>
+    <p><a href="/view2/login">Already have access? Sign in</a></p>
+</section>
+{/body}
+{/include}

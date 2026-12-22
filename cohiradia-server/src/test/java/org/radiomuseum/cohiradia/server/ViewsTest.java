@@ -4,12 +4,14 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static io.restassured.RestAssured.get;
 
 /** The HTML views render and the compiled stylesheet is served from the proxied /view2 prefix. */
 @QuarkusTest
 @QuarkusTestResource(TestDataResource.class)
+@ExtendWith(SignedIn.class)
 class ViewsTest {
 
     @Test

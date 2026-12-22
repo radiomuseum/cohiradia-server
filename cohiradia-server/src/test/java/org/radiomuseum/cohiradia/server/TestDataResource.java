@@ -24,6 +24,9 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
     public static final int PART_SIZE = 1000;
     /** Shared secret expected by the /api/admin endpoints in tests. */
     public static final String ADMIN_TOKEN = "test-admin-token";
+    /** Signing key and initial admin (user id 1) of the auth database created for each boot. */
+    public static final String AUTH_SECRET = "test-auth-secret";
+    public static final String ADMIN_EMAIL = "admin@example.org";
     /** RFCorder header bytes stripped from each part by the dat endpoint. */
     public static final int DAT_HEADER_BYTES = 216;
 
@@ -115,7 +118,10 @@ public class TestDataResource implements QuarkusTestResourceLifecycleManager {
                 "rmorg.descriptor.base", desc.getParent().toString(),
                 "rmorg.storage.base", store.toString(),
                 "rmorg.stats.log", statsLog.toString(),
-                "rmorg.admin.token", ADMIN_TOKEN);
+                "rmorg.admin.token", ADMIN_TOKEN,
+                "rmorg.auth.db", root.resolve("auth.db").toString(),
+                "rmorg.auth.secret", AUTH_SECRET,
+                "rmorg.auth.initial-admin", ADMIN_EMAIL);
     }
 
     /**

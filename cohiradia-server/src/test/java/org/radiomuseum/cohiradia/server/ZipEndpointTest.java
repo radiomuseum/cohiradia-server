@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,7 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.UNINDEXED_RECORD
  */
 @QuarkusTest
 @QuarkusTestResource(TestDataResource.class)
+@ExtendWith(SignedIn.class)
 class ZipEndpointTest {
 
     private static final String ZIP = "/files/zip/" + RECORDING_ID;

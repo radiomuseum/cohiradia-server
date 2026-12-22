@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.SignatureService;
 
 import java.io.File;
 import java.util.stream.Collectors;
@@ -22,16 +23,21 @@ public class MetalinkService {
     @Inject
     ApplicationConfiguration config;
 
+    @Inject
+    SignatureService signatures;
+
     /** Suggested download filename for the document. */
     public String filename(RecordingDescriptor descriptor) {
         return descriptor.name().toLowerCase() + ".meta4";
     }
 
-    public String generate(RecordingDescriptor descriptor) {
+    /** The part URLs are signed for the given user, so download managers need no login. */
+    public String generate(RecordingDescriptor descriptor, long userId) {
         var parts = descriptor.parts();
         var files = IntStream.range(0, parts.size())
                 .mapToObj(i -> fileEntry(descriptor, parts.get(i),
-                        "%s/files/wav/%d?part=%d".formatted(config.publicBaseUrl(), descriptor.id(), i)))
+                        config.publicBaseUrl() + signatures.downloadLink(
+                                "/files/wav/" + descriptor.id(), Integer.toString(i), userId)))
                 .collect(Collectors.joining("\n"))
                 .indent(2);
         return """

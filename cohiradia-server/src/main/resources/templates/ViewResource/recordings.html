@@ -1,10 +1,15 @@
 {@java.util.List<org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor> descriptors}
+{@java.lang.Boolean admin}
 {#include base}
 {#title}Cohiradia Recordings (Radiomuseum.org){/title}
 {#body}
 <header>
     <h1>Cohiradia Recordings</h1>
     <span class="count">{descriptors.size()} recording{#if descriptors.size() != 1}s{/if}</span>
+    <nav class="flex items-center gap-3 text-sm">
+        {#if admin}<a href="/view2/stats">Statistics</a><a href="/view2/admin/users">Users</a>{/if}
+        <form method="post" action="/view2/logout"><button class="btn btn-secondary btn-sm">Sign out</button></form>
+    </nav>
 </header>
 
 <input type="search" id="filter" class="search" placeholder="Search recordings…" autocomplete="off" aria-label="Search recordings">

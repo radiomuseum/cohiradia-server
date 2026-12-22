@@ -2,6 +2,7 @@ package org.radiomuseum.cohiradia.server.view2;
 
 import io.quarkus.qute.CheckedTemplate;
 import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -11,6 +12,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
+import org.radiomuseum.cohiradia.server.auth.AuthMechanism;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 import org.radiomuseum.cohiradia.server.view.PathUtil;
 
@@ -25,10 +27,13 @@ public class ViewResource {
     @Inject
     PathUtil pathUtil;
 
+    @Inject
+    SecurityIdentity identity;
+
     @CheckedTemplate(requireTypeSafeExpressions = false)
     public static class Templates {
         public static native TemplateInstance recording(RecordingDescriptor descriptor, MetaData metadata, String name, String waveName);
-        public static native TemplateInstance recordings(List<RecordingDescriptor> descriptors);
+        public static native TemplateInstance recordings(List<RecordingDescriptor> descriptors, boolean admin);
     }
 
     @GET
@@ -49,6 +54,6 @@ public class ViewResource {
     @Produces(MediaType.TEXT_HTML)
     public TemplateInstance getRecordings() {
         var descriptors = cache.getAllDescriptors();
-        return Templates.recordings(descriptors.toList());
+        return Templates.recordings(descriptors.toList(), identity.hasRole(AuthMechanism.ROLE_ADMIN));
     }
 }

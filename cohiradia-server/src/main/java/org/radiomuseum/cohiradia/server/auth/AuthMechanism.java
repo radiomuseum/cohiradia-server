@@ -1,0 +1,112 @@
+package org.radiomuseum.cohiradia.server.auth;
+
+import io.quarkus.security.identity.IdentityProviderManager;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.security.runtime.QuarkusPrincipal;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.ChallengeData;
+import io.quarkus.vertx.http.runtime.security.HttpAuthenticationMechanism;
+import io.smallrye.mutiny.Uni;
+import io.vertx.core.http.HttpMethod;
+import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Optional;
+
+/**
+ * Establishes who is calling, for servlets, JAX-RS resources and static files alike:
+ * <ol>
+ *   <li>{@code X-Admin-Token} (scripts), only below {@code /api/admin}, fail-closed without config</li>
+ *   <li>a signed download link, only for the exact download it was issued for</li>
+ *   <li>the signed session cookie</li>
+ * </ol>
+ * Links and cookies only count while their user is active. What the caller may do is decided by
+ * {@link AccessPolicy}.
+ */
+@ApplicationScoped
+public class AuthMechanism implements HttpAuthenticationMechanism {
+
+    public static final String ADMIN_HEADER = "X-Admin-Token";
+    public static final String COOKIE = "cohiradia_session";
+    public static final String USER_ID = "user-id";
+
+    public static final String ROLE_USER = "user";
+    public static final String ROLE_ADMIN = "admin";
+    /** Caller holds a valid link for the requested download, and nothing else. */
+    public static final String ROLE_SIGNED_LINK = "signed-link";
+
+    @Inject
+    ApplicationConfiguration config;
+
+    @Inject
+    SignatureService signatures;
+
+    @Inject
+    AuthRepository repository;
+
+    @Override
+    public Uni<SecurityIdentity> authenticate(RoutingContext context, IdentityProviderManager manager) {
+        return Uni.createFrom().item(identify(context).orElse(null));
+    }
+
+    private Optional<SecurityIdentity> identify(RoutingContext context) {
+        var path = context.normalizedPath();
+        if (path.startsWith("/api/admin/") && hasAdminToken(context)) {
+            return Optional.of(QuarkusSecurityIdentity.builder()
+                    .setPrincipal(new QuarkusPrincipal("admin-token")).addRole(ROLE_ADMIN).build());
+        }
+        return signedLink(context, path)
+                .map(user -> identity(user, ROLE_SIGNED_LINK))
+                .or(() -> Optional.ofNullable(context.request().getCookie(COOKIE))
+                        .flatMap(cookie -> signatures.verifySession(cookie.getValue()))
+                        .flatMap(this::activeUser)
+                        .map(user -> user.admin()
+                                ? identity(user, ROLE_USER, ROLE_ADMIN) : identity(user, ROLE_USER)));
+    }
+
+    private Optional<User> signedLink(RoutingContext context, String path) {
+        var query = context.queryParams();
+        if (!query.contains("sig") || query.getAll("part").size() > 1) {
+            return Optional.empty();
+        }
+        return signatures.verifyDownload(path, query.get("part"), query.get("u"), query.get("exp"), query.get("sig"))
+                .flatMap(this::activeUser);
+    }
+
+    private Optional<User> activeUser(long id) {
+        return repository.findUser(id).filter(User::active);
+    }
+
+    private static SecurityIdentity identity(User user, String... roles) {
+        return QuarkusSecurityIdentity.builder()
+                .setPrincipal(new QuarkusPrincipal(user.email()))
+                .addRoles(java.util.Set.of(roles))
+                .addAttribute(USER_ID, user.id())
+                .build();
+    }
+
+    private boolean hasAdminToken(RoutingContext context) {
+        var expected = config.adminToken().orElse("");
+        var provided = context.request().getHeader(ADMIN_HEADER);
+        return !expected.isBlank() && provided != null && MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8), provided.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Browsers opening a page or a download go to the login form, everything else gets a 401. */
+    @Override
+    public Uni<ChallengeData> getChallenge(RoutingContext context) {
+        var accept = context.request().getHeader("Accept");
+        boolean browser = context.request().method() == HttpMethod.GET
+                && accept != null && accept.contains("text/html")
+                && LoginService.isLocalTarget(context.request().uri());
+        return Uni.createFrom().item(browser
+                ? new ChallengeData(303, "Location", "/view2/login?next="
+                        + URLEncoder.encode(context.request().uri(), StandardCharsets.UTF_8))
+                : new ChallengeData(401, null, null));
+    }
+}

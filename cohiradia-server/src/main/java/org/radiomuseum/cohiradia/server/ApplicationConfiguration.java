@@ -7,6 +7,7 @@ import lombok.experimental.Accessors;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.Optional;
 
 @Getter
@@ -51,5 +52,39 @@ public class ApplicationConfiguration {
     @Inject
     @ConfigProperty(name = "rmorg.torrent.announce")
     Optional<String> torrentAnnounce;
+
+    /**
+     * Torrent distribution switch, off by default: a torrent hands the recording to anonymous
+     * peers, which bypasses the access control of the download endpoints.
+     */
+    @Inject
+    @ConfigProperty(name = "rmorg.torrent.enabled", defaultValue = "false")
+    boolean torrentEnabled;
+
+    /** SQLite file holding users, access requests and one-time tokens. Must be part of the backup. */
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.db", defaultValue = "./cohiradia-auth.db")
+    File authDb;
+
+    /**
+     * Optional HMAC key for session cookies and download links. Absent means a random key is
+     * generated once and kept in the auth database. Changing it invalidates all sessions and links.
+     */
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.secret")
+    Optional<String> authSecret;
+
+    /** E-mail that becomes admin at startup as long as no active admin exists. */
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.initial-admin")
+    Optional<String> initialAdmin;
+
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.session-lifetime", defaultValue = "P30D")
+    Duration sessionLifetime;
+
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.download-link-lifetime", defaultValue = "PT24H")
+    Duration downloadLinkLifetime;
 
 }

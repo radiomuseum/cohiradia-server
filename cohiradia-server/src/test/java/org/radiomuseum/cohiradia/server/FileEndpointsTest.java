@@ -6,6 +6,7 @@ import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.ByteArrayInputStream;
 import java.io.RandomAccessFile;
@@ -29,6 +30,7 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
  */
 @QuarkusTest
 @QuarkusTestResource(TestDataResource.class)
+@ExtendWith(SignedIn.class)
 class FileEndpointsTest {
 
     private static final String WAV = "/files/wav/" + RECORDING_ID;
@@ -259,7 +261,8 @@ class FileEndpointsTest {
 
     /** Starts a full GET on a raw socket, reads the first chunk and closes (FIN, or RST with reset). */
     @SneakyThrows
-    private static void abortAfterFirstBytes(String url, boolean reset) {
+    private static void abortAfterFirstBytes(String plainUrl, boolean reset) {
+        var url = given().redirects().follow(false).get(plainUrl).header("Location");
         try (var socket = new Socket("localhost", RestAssured.port)) {
             socket.getOutputStream().write(("GET " + url + " HTTP/1.1\r\nHost: localhost\r\n\r\n")
                     .getBytes(StandardCharsets.US_ASCII));

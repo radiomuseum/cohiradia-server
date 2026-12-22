@@ -77,7 +77,7 @@ public class ChecksumIndexService {
         for (var descriptor : cache.getAllDescriptors().toList()) {
             try {
                 boolean checksums = indexDescriptor(descriptor);
-                boolean torrent = ensureTorrent(descriptor, checksums);
+                boolean torrent = config.torrentEnabled() && ensureTorrent(descriptor, checksums);
                 if (checksums || torrent) {
                     indexed++;
                     Log.infof("Indexed recording %d (%s): checksums=%b, torrent=%b.",

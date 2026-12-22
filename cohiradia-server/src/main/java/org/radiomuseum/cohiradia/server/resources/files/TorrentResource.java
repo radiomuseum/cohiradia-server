@@ -1,6 +1,7 @@
 package org.radiomuseum.cohiradia.server.resources.files;
 
 import io.vertx.core.http.HttpServerResponse;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.NotFoundException;
@@ -13,6 +14,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.apache.commons.io.IOUtils;
 import org.radiomuseum.cohiradia.meta.torrent.TorrentFile;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.services.ChecksumIndexService;
 
 import java.io.BufferedInputStream;
@@ -30,10 +32,21 @@ import java.nio.file.StandardOpenOption;
 @Path("/files")
 public class TorrentResource extends BaseFileResource {
 
+    @Inject
+    ApplicationConfiguration config;
+
+    /** Both endpoints are 404 unless {@code rmorg.torrent.enabled} is set. */
+    private void requireEnabled() {
+        if (!config.torrentEnabled()) {
+            throw new NotFoundException("Torrent distribution is disabled.");
+        }
+    }
+
     @GET
     @Path("torrent/{id}")
     @Produces("application/x-bittorrent")
     public Response getTorrent(@PathParam("id") int id) {
+        requireEnabled();
         var descriptor = requireDescriptor(id);
         var torrent = new File(cache.getDescriptorDir(id), ChecksumIndexService.TORRENT_FILENAME);
         if (!torrent.isFile()) {
@@ -57,6 +70,7 @@ public class TorrentResource extends BaseFileResource {
                                    @PathParam("file") String fileName,
                                    @HeaderParam("Range") String range, @HeaderParam("If-Range") String ifRange,
                                    @Context HttpServerResponse response) {
+        requireEnabled();
         var descriptor = requireDescriptor(id);
         if (!TorrentFile.name(descriptor).equals(dir)) {
             throw new NotFoundException("Unknown torrent directory: " + dir);

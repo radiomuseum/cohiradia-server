@@ -30,11 +30,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Operational endpoints, separated from the public read-only APIs and guarded by
- * {@link AdminTokenFilter} (header {@code X-Admin-Token}, config {@code rmorg.admin.token}):
+ * the admin role (admin session or {@code X-Admin-Token} header, see {@code auth/AccessPolicy}):
  * metadata git pull, cache reload, recording imports, checksum indexing and wav header patching.
  */
 @Path("/api/admin")
-@AdminAccess
 @ApplicationScoped
 @Produces(MediaType.APPLICATION_JSON)
 public class AdminResource {

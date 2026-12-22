@@ -1,0 +1,121 @@
+{#include base}
+{#title}Benutzer | Cohiradia{/title}
+{#body}
+<header>
+    <div>
+        <h1>Benutzer</h1>
+        <a class="back-link" href="/view2/recordings/">← Aufnahmen</a>
+    </div>
+</header>
+<p id="error" class="form-error" role="alert" hidden></p>
+
+<h2>Offene Anträge <span class="hint">{pending.size()}</span></h2>
+{#for request in pending}
+<section class="card p-5">
+    <div class="font-semibold">{request.name}</div>
+    <div class="text-sm text-muted">{request.email}, bestätigt, eingereicht <time>{request.createdAt}</time></div>
+    <p class="my-3 whitespace-pre-line break-words">{request.reason}</p>
+    <label class="text-sm text-muted" for="comment-{request.id}">Kommentar (geht bei Ablehnung an den Antragsteller)</label>
+    <input id="comment-{request.id}" class="field" maxlength="500">
+    <button class="btn" data-decide="{request.id}" data-approve="true">Freigeben</button>
+    <button class="btn btn-secondary" data-decide="{request.id}" data-approve="false">Ablehnen</button>
+</section>
+{#else}
+<p class="text-muted">Keine offenen Anträge.</p>
+{/for}
+
+<h2>Benutzer <span class="hint">{users.size()}</span></h2>
+<div class="card overflow-x-auto">
+    <table>
+        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="hide-sm">Freigegeben von</th><th></th></tr></thead>
+        <tbody>
+        {#for user in users}
+        <tr>
+            <td>{user.name}</td>
+            <td>{user.email}</td>
+            <td>{#if user.admin}admin{#else}user{/if}</td>
+            <td>{#if user.active}aktiv{#else}gesperrt{/if}</td>
+            <td class="hide-sm">{user.createdBy}, <time>{user.createdAt}</time></td>
+            <td class="whitespace-nowrap text-right">
+                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="active" data-value="{#if user.active}false{#else}true{/if}">{#if user.active}Sperren{#else}Entsperren{/if}</button>
+                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="admin" data-value="{#if user.admin}false{#else}true{/if}">{#if user.admin}Admin entziehen{#else}Zum Admin machen{/if}</button>
+            </td>
+        </tr>
+        {/for}
+        </tbody>
+    </table>
+</div>
+
+<h2>Benutzer anlegen</h2>
+<form id="create" class="card p-5">
+    <label for="new-name">Name</label>
+    <input id="new-name" class="field" maxlength="100" required>
+    <label for="new-email">E-Mail</label>
+    <input id="new-email" class="field" type="email" maxlength="254" required>
+    <label class="my-3 block"><input id="new-admin" type="checkbox"> Admin</label>
+    <button class="btn">Anlegen</button>
+</form>
+
+<h2>Entschiedene Anträge</h2>
+<div class="card overflow-x-auto">
+    <table>
+        <thead><tr><th>Name</th><th>E-Mail</th><th>Entscheid</th><th>Kommentar</th></tr></thead>
+        <tbody>
+        {#for request in decided}
+        <tr>
+            <td>{request.name}</td>
+            <td>{request.email}</td>
+            <td>{#if request.status.name() == 'APPROVED'}freigegeben{#else}abgelehnt{/if} von {request.decidedBy}, <time>{request.decidedAt}</time></td>
+            <td>{request.comment ?: ''}</td>
+        </tr>
+        {/for}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    const error = document.getElementById('error');
+    async function send(method, path, body) {
+        let status = 0;
+        try {
+            const response = await fetch('/api/admin' + path, {
+                method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+            });
+            if (response.ok) { location.reload(); return; }
+            status = response.status;
+        } catch (e) { /* reported below */ }
+        error.textContent = status === 409 && path.startsWith('/users')
+            ? 'Der letzte aktive Admin kann nicht gesperrt oder herabgestuft werden.'
+            : status === 409 ? 'Der Antrag wurde bereits entschieden. Lade die Seite neu.'
+            : 'Die Änderung ist fehlgeschlagen (' + (status || 'keine Verbindung') + ').';
+        error.hidden = false;
+        error.scrollIntoView();
+    }
+    document.querySelectorAll('[data-decide]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const id = button.dataset.decide;
+            send('POST', '/access-requests/' + id + '/decision', {
+                approve: button.dataset.approve === 'true',
+                comment: document.getElementById('comment-' + id).value
+            });
+        });
+    });
+    document.querySelectorAll('[data-user]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            send('PATCH', '/users/' + button.dataset.user, { [button.dataset.field]: button.dataset.value === 'true' });
+        });
+    });
+    document.getElementById('create').addEventListener('submit', function (event) {
+        event.preventDefault();
+        send('POST', '/users', {
+            name: document.getElementById('new-name').value,
+            email: document.getElementById('new-email').value,
+            admin: document.getElementById('new-admin').checked
+        });
+    });
+    document.querySelectorAll('time').forEach(function (time) {
+        time.textContent = new Date(time.textContent).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' });
+    });
+</script>
+{/body}
+{/include}
