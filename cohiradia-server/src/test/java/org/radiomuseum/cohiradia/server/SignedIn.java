@@ -30,7 +30,7 @@ public class SignedIn implements BeforeEachCallback, AfterEachCallback {
 
     public static String session(long userId) {
         long expires = Instant.now().getEpochSecond() + 3600;
-        return userId + "." + expires + "." + sign("session|" + userId + "|" + expires);
+        return userId + "." + expires + ".magic-link." + sign("session|" + userId + "|" + expires + "|magic-link");
     }
 
     /** Signed independently of the server code, so a change of the format breaks the tests. */

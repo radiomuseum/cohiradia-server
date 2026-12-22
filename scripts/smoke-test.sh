@@ -61,7 +61,7 @@ hmac() { printf '%s' "$1" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $
 signed() { # path [part] -> signed download URL
     echo "$BASE$1?${2:+part=$2&}u=1&exp=$EXPIRES&sig=$(hmac "download|$1|${2:-}|1|$EXPIRES")"
 }
-COOKIE="cohiradia_session=1.$EXPIRES.$(hmac "session|1|$EXPIRES")"
+COOKIE="cohiradia_session=1.$EXPIRES.magic-link.$(hmac "session|1|$EXPIRES|magic-link")"
 
 # ---------- Start server ----------
 "$JAVA" \

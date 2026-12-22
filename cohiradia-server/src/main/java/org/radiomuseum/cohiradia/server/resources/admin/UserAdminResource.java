@@ -15,7 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.AccessRequest;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.LoginService;
+import org.radiomuseum.cohiradia.server.auth.AccessService;
 import org.radiomuseum.cohiradia.server.auth.User;
 
 import java.util.List;
@@ -40,7 +40,7 @@ public class UserAdminResource {
     AuthRepository repository;
 
     @Inject
-    LoginService logins;
+    AccessService access;
 
     @Inject
     SecurityIdentity identity;
@@ -55,11 +55,11 @@ public class UserAdminResource {
     @POST
     @Path("/users")
     public User createUser(NewUser user) {
-        if (user == null || !LoginService.isValidEmail(user.email())) {
+        if (user == null || !AccessService.isValidEmail(user.email())) {
             throw new BadRequestException("invalid email");
         }
         var name = user.name() == null || user.name().isBlank() ? user.email().trim() : user.name().trim();
-        return logins.createUser(user.email(), name, user.admin(), caller());
+        return access.createUser(user.email(), name, user.admin(), caller());
     }
 
     @PATCH
@@ -89,7 +89,7 @@ public class UserAdminResource {
             throw new BadRequestException("missing body");
         }
         var comment = decision.comment() == null ? "" : decision.comment().trim();
-        return logins.decide(id, decision.approve(), caller(), comment)
+        return access.decide(id, decision.approve(), caller(), comment)
                 .map(request -> Response.ok(request).build())
                 .orElseGet(() -> Response.status(Response.Status.CONFLICT)
                         .entity("{\"error\":\"request is not pending\"}").build());

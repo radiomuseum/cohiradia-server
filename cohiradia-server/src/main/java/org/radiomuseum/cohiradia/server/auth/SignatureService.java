@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -57,16 +58,20 @@ public class SignatureService {
                 MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 
-    /** Cookie value {@code <user id>.<expiry>.<signature>}. */
-    public String session(long userId) {
-        long expires = Instant.now().plus(config.sessionLifetime()).getEpochSecond();
-        return "%d.%d.%s".formatted(userId, expires, sign("session|%d|%d".formatted(userId, expires)));
+    /** Cookie value {@code <user id>.<expiry>.<sign-in method>.<signature>}. */
+    public String session(long userId, SignInMethod method, Duration lifetime) {
+        long expires = Instant.now().plus(lifetime).getEpochSecond();
+        return "%d.%d.%s.%s".formatted(userId, expires, method.id(), sign(sessionText(userId, expires, method.id())));
     }
 
     public Optional<Long> verifySession(String cookie) {
         var fields = cookie.split("\\.", -1);
-        return fields.length != 3 ? Optional.empty()
-                : verify("session|%s|%s".formatted(fields[0], fields[1]), fields[0], fields[1], fields[2]);
+        return fields.length != 4 || SignInMethod.of(fields[2]).isEmpty() ? Optional.empty()
+                : verify(sessionText(fields[0], fields[1], fields[2]), fields[0], fields[1], fields[3]);
+    }
+
+    private static String sessionText(Object user, Object expires, String method) {
+        return "session|%s|%s|%s".formatted(user, expires, method);
     }
 
     /** Relative signed URL; part is null for downloads that have no part parameter. */

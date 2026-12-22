@@ -32,7 +32,6 @@ import java.util.Optional;
 public class AuthMechanism implements HttpAuthenticationMechanism {
 
     public static final String ADMIN_HEADER = "X-Admin-Token";
-    public static final String COOKIE = "cohiradia_session";
     public static final String USER_ID = "user-id";
 
     public static final String ROLE_USER = "user";
@@ -45,6 +44,9 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
 
     @Inject
     SignatureService signatures;
+
+    @Inject
+    SessionService sessions;
 
     @Inject
     AuthRepository repository;
@@ -62,8 +64,8 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
         }
         return signedLink(context, path)
                 .map(user -> identity(user, ROLE_SIGNED_LINK))
-                .or(() -> Optional.ofNullable(context.request().getCookie(COOKIE))
-                        .flatMap(cookie -> signatures.verifySession(cookie.getValue()))
+                .or(() -> Optional.ofNullable(context.request().getCookie(SessionService.COOKIE))
+                        .flatMap(cookie -> sessions.verify(cookie.getValue()))
                         .flatMap(this::activeUser)
                         .map(user -> user.admin()
                                 ? identity(user, ROLE_USER, ROLE_ADMIN) : identity(user, ROLE_USER)));
@@ -103,7 +105,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
         var accept = context.request().getHeader("Accept");
         boolean browser = context.request().method() == HttpMethod.GET
                 && accept != null && accept.contains("text/html")
-                && LoginService.isLocalTarget(context.request().uri());
+                && SessionService.isLocalTarget(context.request().uri());
         return Uni.createFrom().item(browser
                 ? new ChallengeData(303, "Location", "/view/login?next="
                         + URLEncoder.encode(context.request().uri(), StandardCharsets.UTF_8))

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.radiomuseum.cohiradia.server.auth.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.LoginService;
+import org.radiomuseum.cohiradia.server.auth.SessionService;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -105,10 +105,11 @@ class AccessControlTest {
     void forgedAndExpiredSessionsAreRejected() {
         var past = Instant.now().getEpochSecond() - 1;
         var future = past + 3600;
-        for (var cookie : new String[]{"", "1", "1.2.3", "1." + future + ".00", "x.y.z",
+        for (var cookie : new String[]{"", "1", "1.2.3", "1.2.magic-link.3", "1." + future + ".magic-link.00", "x.y.z",
                 SignedIn.session(1).replaceFirst("^1\\.", "2."),
-                "1." + past + "." + SignedIn.sign("session|1|" + past),
-                "1." + future + "." + SignedIn.sign("download|" + WAV + "|0|1|" + future)}) {
+                "1." + past + ".magic-link." + SignedIn.sign("session|1|" + past + "|magic-link"),
+                "1." + future + ".unknown." + SignedIn.sign("session|1|" + future + "|unknown"),
+                "1." + future + ".magic-link." + SignedIn.sign("download|" + WAV + "|0|1|" + future)}) {
             given().cookie(SignedIn.COOKIE, cookie).get("/view/recordings/").then().statusCode(401);
         }
     }
@@ -194,11 +195,11 @@ class AccessControlTest {
 
     @Test
     void redirectTargetsStayInsideTheApplication() {
-        assertThat(LoginService.isLocalTarget("/files/wav/100?part=0")).isTrue();
-        assertThat(LoginService.isLocalTarget("/view/recordings/")).isTrue();
+        assertThat(SessionService.isLocalTarget("/files/wav/100?part=0")).isTrue();
+        assertThat(SessionService.isLocalTarget("/view/recordings/")).isTrue();
         for (var target : new String[]{null, "", "/", "//evil.example", "https://evil.example", "/\\evil.example",
                 "/view/\\evil", "/view/a\r\nSet-Cookie: x", "/viewer", "/view/logout"}) {
-            assertThat(LoginService.isLocalTarget(target)).as(target).isFalse();
+            assertThat(SessionService.isLocalTarget(target)).as(target).isFalse();
         }
     }
 
@@ -232,6 +233,23 @@ class AccessControlTest {
         mailbox.clear();
         form().formParam("email", email).post("/view/login").then().statusCode(200);
         assertThat(mailedToken(email)).isNotBlank();
+    }
+
+    @Test
+    void activeUserAskingForAccessIsPointedToTheLogin() {
+        var email = repository.findUser(newUser()).orElseThrow().email();
+        requestAccess(email, "Eve", "again");
+        assertThat(mailbox.getMailsSentTo(email)).hasSize(1);
+        assertThat(mailbox.getMailsSentTo(email).get(0).getText()).contains("already has access").doesNotContain("token=");
+    }
+
+    @Test
+    void loginForADownloadShowsAPageThatStartsIt() {
+        form().formParam("email", ADMIN_EMAIL).formParam("next", WAV + "?part=0").post("/view/login");
+        form().formParam("token", mailedToken(ADMIN_EMAIL)).post("/view/login/confirm").then().statusCode(200)
+                .cookie(SignedIn.COOKIE).body(containsString("http-equiv=\"refresh\"")).body(containsString(WAV));
+        form().redirects().follow(false).post("/view/logout").then().statusCode(303)
+                .header("Location", "/view/login").cookie(SignedIn.COOKIE, "");
     }
 
     @Test

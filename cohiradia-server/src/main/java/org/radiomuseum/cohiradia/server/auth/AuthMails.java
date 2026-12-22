@@ -72,6 +72,18 @@ public class AuthMails {
                 """.formatted(url("/view/login")));
     }
 
+    public void alreadyApproved(String email) {
+        send(email, "You already have access to Cohiradia", """
+                Hello
+
+                Someone requested access to the Cohiradia archive with this address.
+                It already has access. Sign in here:
+                %s
+
+                If this was not you, you can ignore this message.
+                """.formatted(url("/view/login")));
+    }
+
     public void rejected(String email, String comment) {
         send(email, "Your Cohiradia access request", """
                 Hello
