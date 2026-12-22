@@ -49,12 +49,11 @@ class AccessControlTest {
     @ParameterizedTest
     @ValueSource(strings = {"/files/wav/100?part=0", "/files/dat/100", "/files/zip/100", "/files/wavzip/100",
             "/files/metalink/100", "/files/torrent/100", "/files/ws/100/TESTREC/part0.wav",
-            "/view/recordings", "/view/recordings/100", "/view/metadata", "/view/download/100",
-            "/view2/recordings/", "/view2/recordings/100", "/view2/stats", "/view2/admin/users",
+            "/view/recordings", "/view/recordings/", "/view/recordings/100", "/view/stats", "/view/unknown", "/view/admin/users",
             "/api/stats/overview", "/api/admin/users", "/api/admin/access-requests", "/unknown",
             "/api/metadata/../stats/overview", "/api/metadata/%2e%2e/stats/overview",
             "/api/metadata%2F..%2Fstats%2Foverview", "/api/metadata/..%2F..%2Fview/recordings",
-            "/view2/css/app.css/../../recordings/", "//view/recordings", "/view;x/recordings"})
+            "/view/css/app.css/../../recordings/", "//view/recordings", "/view;x/recordings"})
     void anonymousIsRejected(String path) {
         given().urlEncodingEnabled(false).get(path).then().statusCode(401);
         given().urlEncodingEnabled(false).head(path).then().statusCode(401);
@@ -62,7 +61,7 @@ class AccessControlTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/metadata", "/api/metadata/100", "/api/metadata/info-metadata",
-            "/view2/css/app.css", "/view2/login", "/view2/access"})
+            "/view/css/app.css", "/view/login", "/view/access"})
     void publicPathsNeedNoLogin(String path) {
         given().get(path).then().statusCode(200);
     }
@@ -70,21 +69,21 @@ class AccessControlTest {
     @Test
     void browserIsSentToTheLoginAndBack() {
         browser().get("/view/recordings/100").then().statusCode(303)
-                .header("Location", "/view2/login?next=%2Fview%2Frecordings%2F100");
+                .header("Location", "/view/login?next=%2Fview%2Frecordings%2F100");
         browser().get(WAV + "?part=0").then().statusCode(303);
-        given().get("/view2/login?next=/view/recordings/100").then().body(containsString("value=\"/view/recordings/100\""));
-        given().get("/view2/login?next=//evil.example").then().body(not(containsString("evil")));
+        given().get("/view/login?next=/view/recordings/100").then().body(containsString("value=\"/view/recordings/100\""));
+        given().get("/view/login?next=//evil.example").then().body(not(containsString("evil")));
     }
 
     @Test
     void userMayDownloadButNotAdminister() {
         long id = newUser();
-        as(id).get("/view2/recordings/").then().statusCode(200).body(not(containsString("/view2/admin/users")));
+        as(id).get("/view/recordings/").then().statusCode(200).body(not(containsString("/view/admin/users")));
         as(id).get("/view/recordings").then().statusCode(200);
         as(id).get(WAV + "?part=0").then().statusCode(200);
-        as(id).get("/view2/stats").then().statusCode(403);
+        as(id).get("/view/stats").then().statusCode(403);
         as(id).get("/api/stats/overview").then().statusCode(403);
-        as(id).get("/view2/admin/users").then().statusCode(403);
+        as(id).get("/view/admin/users").then().statusCode(403);
         as(id).header("Origin", ORIGIN).post("/api/admin/reload").then().statusCode(403);
     }
 
@@ -110,7 +109,7 @@ class AccessControlTest {
                 SignedIn.session(1).replaceFirst("^1\\.", "2."),
                 "1." + past + "." + SignedIn.sign("session|1|" + past),
                 "1." + future + "." + SignedIn.sign("download|" + WAV + "|0|1|" + future)}) {
-            given().cookie(SignedIn.COOKIE, cookie).get("/view2/recordings/").then().statusCode(401);
+            given().cookie(SignedIn.COOKIE, cookie).get("/view/recordings/").then().statusCode(401);
         }
     }
 
@@ -129,7 +128,7 @@ class AccessControlTest {
         given().get(link.replace("/wav/", "/dat/")).then().statusCode(401);
         given().get(link.replace("u=", "u=1")).then().statusCode(401);
         given().get(link.replaceFirst("exp=\\d", "exp=9")).then().statusCode(401);
-        given().get(link.replace(WAV, "/view2/recordings/")).then().statusCode(401);
+        given().get(link.replace(WAV, "/view/recordings/")).then().statusCode(401);
         given().header("Origin", ORIGIN).post(link).then().statusCode(403);
     }
 
@@ -153,7 +152,7 @@ class AccessControlTest {
         var link = signedLink(id, "/files/dat/100");
         changeUser(id, "{\"active\":false}").then().statusCode(200);
         given().get(link).then().statusCode(401);
-        as(id).get("/view2/recordings/").then().statusCode(401);
+        as(id).get("/view/recordings/").then().statusCode(401);
     }
 
     @Test
@@ -167,27 +166,27 @@ class AccessControlTest {
     @Test
     void loginLinkWorksOnceAndSetsASafeCookie() {
         form().formParam("email", " Admin@Example.org ").formParam("next", "/view/recordings/100")
-                .post("/view2/login").then().statusCode(200);
+                .post("/view/login").then().statusCode(200);
         var token = mailedToken(ADMIN_EMAIL);
 
         // Opening the link alone (as mail scanners do) must not use it up.
-        given().get("/view2/login/confirm?token=" + token).then().statusCode(200);
+        given().get("/view/login/confirm?token=" + token).then().statusCode(200);
 
-        var response = form().redirects().follow(false).formParam("token", token).post("/view2/login/confirm");
+        var response = form().redirects().follow(false).formParam("token", token).post("/view/login/confirm");
         response.then().statusCode(303).header("Location", "/view/recordings/100");
         assertThat(response.header("Set-Cookie")).contains("HttpOnly").contains("Secure").contains("SameSite=Lax");
         given().cookie(SignedIn.COOKIE, response.cookie(SignedIn.COOKIE))
-                .get("/view2/admin/users").then().statusCode(200);
+                .get("/view/admin/users").then().statusCode(200);
 
-        form().formParam("token", token).post("/view2/login/confirm").then().statusCode(400);
+        form().formParam("token", token).post("/view/login/confirm").then().statusCode(400);
     }
 
     @Test
     void loginDoesNotRevealUnknownAddresses() {
         long id = newUser();
-        var known = form().formParam("email", repository.findUser(id).orElseThrow().email()).post("/view2/login");
+        var known = form().formParam("email", repository.findUser(id).orElseThrow().email()).post("/view/login");
         mailbox.clear();
-        var unknown = form().formParam("email", "nobody@example.org").post("/view2/login");
+        var unknown = form().formParam("email", "nobody@example.org").post("/view/login");
         assertThat(unknown.statusCode()).isEqualTo(known.statusCode());
         assertThat(unknown.asString()).isEqualTo(known.asString());
         assertThat(mailbox.getTotalMessagesSent()).isZero();
@@ -196,9 +195,9 @@ class AccessControlTest {
     @Test
     void redirectTargetsStayInsideTheApplication() {
         assertThat(LoginService.isLocalTarget("/files/wav/100?part=0")).isTrue();
-        assertThat(LoginService.isLocalTarget("/view2/recordings/")).isTrue();
+        assertThat(LoginService.isLocalTarget("/view/recordings/")).isTrue();
         for (var target : new String[]{null, "", "/", "//evil.example", "https://evil.example", "/\\evil.example",
-                "/view/\\evil", "/view/a\r\nSet-Cookie: x", "/viewer", "/view2/logout"}) {
+                "/view/\\evil", "/view/a\r\nSet-Cookie: x", "/viewer", "/view/logout"}) {
             assertThat(LoginService.isLocalTarget(target)).as(target).isFalse();
         }
     }
@@ -212,15 +211,15 @@ class AccessControlTest {
         assertThat(repository.requests()).noneMatch(r -> r.email().equals(email));
 
         var token = mailedToken(email);
-        form().formParam("token", token).post("/view2/access/confirm").then().statusCode(200);
-        form().formParam("token", token).post("/view2/access/confirm").then().statusCode(400);
+        form().formParam("token", token).post("/view/access/confirm").then().statusCode(200);
+        form().formParam("token", token).post("/view/access/confirm").then().statusCode(400);
         assertThat(mailbox.getMailsSentTo(ADMIN_EMAIL)).hasSize(1);
-        as(1).get("/view2/admin/users").then().statusCode(200)
+        as(1).get("/view/admin/users").then().statusCode(200)
                 .body(containsString("&lt;b&gt;Eve")).body(not(containsString("<b>Eve")));
 
         // Not approved yet: no login mail.
         mailbox.clear();
-        form().formParam("email", email).post("/view2/login").then().statusCode(200);
+        form().formParam("email", email).post("/view/login").then().statusCode(200);
         assertThat(mailbox.getTotalMessagesSent()).isZero();
 
         decide(email, true).then().statusCode(200);
@@ -231,7 +230,7 @@ class AccessControlTest {
         assertThat(user.createdBy()).isEqualTo(ADMIN_EMAIL);
 
         mailbox.clear();
-        form().formParam("email", email).post("/view2/login").then().statusCode(200);
+        form().formParam("email", email).post("/view/login").then().statusCode(200);
         assertThat(mailedToken(email)).isNotBlank();
     }
 
@@ -239,7 +238,7 @@ class AccessControlTest {
     void rejectedRequestGetsNoAccess() {
         var email = randomEmail();
         requestAccess(email, "Mallory", "because");
-        form().formParam("token", mailedToken(email)).post("/view2/access/confirm");
+        form().formParam("token", mailedToken(email)).post("/view/access/confirm");
         long id = requestId(email);
         decide(email, false).then().statusCode(200);
         assertThat(repository.findUser(email)).isEmpty();
@@ -250,10 +249,10 @@ class AccessControlTest {
     @Test
     void incompleteRequestsAndForeignFormsAreRejected() {
         form().formParam("name", "A").formParam("email", "not-an-address").formParam("reason", "x")
-                .post("/view2/access").then().statusCode(400);
-        form().formParam("name", "A").formParam("email", randomEmail()).post("/view2/access").then().statusCode(400);
+                .post("/view/access").then().statusCode(400);
+        form().formParam("name", "A").formParam("email", randomEmail()).post("/view/access").then().statusCode(400);
         given().contentType("application/x-www-form-urlencoded").header("Origin", "https://evil.example")
-                .formParam("email", ADMIN_EMAIL).post("/view2/login").then().statusCode(401);
+                .formParam("email", ADMIN_EMAIL).post("/view/login").then().statusCode(401);
         assertThat(mailbox.getTotalMessagesSent()).isZero();
     }
 
@@ -300,7 +299,7 @@ class AccessControlTest {
 
     private static void requestAccess(String email, String name, String reason) {
         form().formParam("name", name).formParam("email", email).formParam("reason", reason)
-                .post("/view2/access").then().statusCode(200);
+                .post("/view/access").then().statusCode(200);
     }
 
     private long requestId(String email) {

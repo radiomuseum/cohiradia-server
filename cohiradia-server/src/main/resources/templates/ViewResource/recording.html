@@ -1,23 +1,22 @@
-{@org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor descriptor}
-{@org.radiomuseum.cohiradia.meta.yaml.MetaData metadata}
-{@java.lang.String name}
+{@org.radiomuseum.cohiradia.server.view.ViewResource$RecordingView recording}
 {@java.lang.String waveName}
+{#let descriptor=recording.descriptor}
 {#include base}
-{#title}{metadata.getContent()} — Cohiradia Recording{/title}
+{#title}{recording.title} — Cohiradia Recording{/title}
 {#body}
 <a class="back-link" href="./">← All recordings</a>
 
 <header>
-    <h1>{metadata.getContent()}</h1>
+    <h1>{recording.title}</h1>
 </header>
 
 <img class="logo" src="https://www.radiomuseum.org/img/cohiradia-logo.svg" alt="Cohiradia">
 
 <section class="card">
     <div class="meta-grid">
-        <div><span class="label">Center frequency</span><span class="value">{descriptor.centerFrequency()} kHz</span></div>
+        <div><span class="label">Center frequency</span><span class="value">{recording.centerFrequencyKhz} kHz</span></div>
         <div><span class="label">Sample rate</span><span class="value">{descriptor.sampleRate()} S/s</span></div>
-        <div><span class="label">Start date</span><span class="value">{descriptor.startDateFormatted()}</span></div>
+        <div><span class="label">Recorded</span><span class="value">{recording.recordedFormatted}</span></div>
         <div><span class="label">Total size</span><span class="value">{descriptor.sizeAsGB()} GB</span></div>
     </div>
 </section>
@@ -25,7 +24,7 @@
 <h2>IQ-wav format <span class="hint">for RFCorder V2.0 / COHIWizard / SDRUno / SDR#</span></h2>
 <div class="card">
     {#for part in descriptor.parts()}
-    <a class="download" href="/files/wav/{name}?part={descriptor.parts().indexOf(part)}">
+    <a class="download" href="/files/wav/{descriptor.id()}?part={descriptor.parts().indexOf(part)}">
         <span class="min-w-0">
             <span class="download-name">{part.name()}</span>
             {#if part.sha256}
@@ -39,7 +38,7 @@
 
 <h2>IQ-wav format, zipped <span class="hint">single download</span></h2>
 <div class="card">
-    <a class="download" href="/files/wavzip/{name}">
+    <a class="download" href="/files/wavzip/{descriptor.id()}">
         <span class="download-name">{waveName}.zip</span>
         <span class="download-size">{descriptor.sizeAsGB()} GB</span>
     </a>
@@ -47,10 +46,11 @@
 
 <h2>RFCorder v1.2 format</h2>
 <div class="card">
-    <a class="download" href="/files/dat/{name}">
+    <a class="download" href="/files/dat/{descriptor.id()}">
         <span class="download-name">{waveName}.dat</span>
         <span class="download-size">{descriptor.sizeAsGB()} GB</span>
     </a>
 </div>
 {/body}
 {/include}
+{/let}

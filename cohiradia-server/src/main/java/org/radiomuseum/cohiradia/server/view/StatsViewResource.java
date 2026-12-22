@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.view2;
+package org.radiomuseum.cohiradia.server.view;
 
 import io.quarkus.qute.CheckedTemplate;
 import io.quarkus.qute.TemplateInstance;
@@ -7,7 +7,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-@Path("/view2/stats")
+@Path("/view/stats")
 public class StatsViewResource {
 
     @CheckedTemplate

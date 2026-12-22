@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.view2;
+package org.radiomuseum.cohiradia.server.view;
 
 import io.quarkus.qute.CheckedTemplate;
 import io.quarkus.qute.TemplateInstance;
@@ -16,7 +16,7 @@ import org.radiomuseum.cohiradia.server.auth.User;
 import java.util.List;
 
 /** Admin page for access requests and users; its buttons call {@code /api/admin}. */
-@Path("/view2/admin/users")
+@Path("/view/admin/users")
 public class UserAdminViewResource {
 
     @Inject

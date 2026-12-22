@@ -30,7 +30,7 @@ public class AuthMails {
 
                 The link is valid for 15 minutes and works once.
                 If you did not request it, you can ignore this message.
-                """.formatted(url("/view2/login/confirm?token=" + token)));
+                """.formatted(url("/view/login/confirm?token=" + token)));
     }
 
     public void verifyRequest(String email, String token) {
@@ -43,7 +43,7 @@ public class AuthMails {
 
                 The link is valid for 24 hours.
                 If this was not you, you can ignore this message.
-                """.formatted(url("/view2/access/confirm?token=" + token)));
+                """.formatted(url("/view/access/confirm?token=" + token)));
     }
 
     public void newRequest(String adminEmail, AccessRequest request) {
@@ -60,7 +60,7 @@ public class AuthMails {
 
                 Antrag bearbeiten:
                 %s
-                """.formatted(request.name(), request.email(), request.reason(), url("/view2/admin/users")));
+                """.formatted(request.name(), request.email(), request.reason(), url("/view/admin/users")));
     }
 
     public void approved(String email) {
@@ -69,7 +69,7 @@ public class AuthMails {
 
                 You now have access to the Cohiradia archive. Sign in with this e-mail address:
                 %s
-                """.formatted(url("/view2/login")));
+                """.formatted(url("/view/login")));
     }
 
     public void rejected(String email, String comment) {

@@ -1,14 +1,14 @@
-{@java.util.List<org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor> descriptors}
+{@java.util.List<org.radiomuseum.cohiradia.server.view.ViewResource$RecordingView> recordings}
 {@java.lang.Boolean admin}
 {#include base}
 {#title}Cohiradia Recordings (Radiomuseum.org){/title}
 {#body}
 <header>
     <h1>Cohiradia Recordings</h1>
-    <span class="count">{descriptors.size()} recording{#if descriptors.size() != 1}s{/if}</span>
+    <span class="count">{recordings.size()} recording{#if recordings.size() != 1}s{/if}</span>
     <nav class="flex items-center gap-3 text-sm">
-        {#if admin}<a href="/view2/stats">Statistics</a><a href="/view2/admin/users">Users</a>{/if}
-        <form method="post" action="/view2/logout"><button class="btn btn-secondary btn-sm">Sign out</button></form>
+        {#if admin}<a href="/view/stats">Statistics</a><a href="/view/admin/users">Users</a>{/if}
+        <form method="post" action="/view/logout"><button class="btn btn-secondary btn-sm">Sign out</button></form>
     </nav>
 </header>
 
@@ -18,24 +18,26 @@
     <table id="recordings">
         <thead>
             <tr>
-                <th>Name</th>
+                <th>Recording</th>
                 <th class="num hide-sm">Center freq.</th>
                 <th class="num hide-sm">Sample rate</th>
-                <th class="num hide-sm">Start date</th>
+                <th class="num hide-sm">Recorded</th>
                 <th class="num hide-sm">Parts</th>
                 <th class="num">Size</th>
             </tr>
         </thead>
         <tbody>
-            {#for descriptor in descriptors}
+            {#for recording in recordings}
+            {#let descriptor=recording.descriptor}
             <tr>
-                <td data-name><a href="/view2/recordings/{descriptor.id()}">{descriptor.name()}</a></td>
-                <td class="num hide-sm">{descriptor.centerFrequency()} kHz</td>
+                <td data-name><a href="/view/recordings/{descriptor.id()}">{recording.title}</a><div class="text-xs text-muted">{descriptor.name()}</div></td>
+                <td class="num hide-sm">{recording.centerFrequencyKhz} kHz</td>
                 <td class="num hide-sm">{descriptor.sampleRate()} S/s</td>
-                <td class="num hide-sm">{descriptor.startDateFormatted()}</td>
+                <td class="num hide-sm">{recording.recordedFormatted}</td>
                 <td class="num hide-sm">{descriptor.parts().size()}</td>
                 <td class="num">{descriptor.sizeAsGB()} GB</td>
             </tr>
+            {/let}
             {/for}
         </tbody>
     </table>

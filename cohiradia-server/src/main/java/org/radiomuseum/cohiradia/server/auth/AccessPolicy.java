@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 /**
  * The single place that decides which path needs which role. Global policy (no name), so it covers
- * every request including the legacy servlets. Unknown paths require the admin role: a new endpoint
+ * every request including static files. Unknown paths require the admin role: a new endpoint
  * stays closed until it is listed here.
  */
 @ApplicationScoped
@@ -26,12 +26,12 @@ public class AccessPolicy implements HttpSecurityPolicy {
      * encoded separators must not turn a public prefix into a way to other paths.
      */
     private static final Pattern PUBLIC_READ =
-            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/view2/css/app\\.css");
+            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/view/css/app\\.css");
 
     private static final Set<String> PUBLIC_FORMS = Set.of(
-            "/view2/login", "/view2/login/confirm", "/view2/logout", "/view2/access", "/view2/access/confirm");
+            "/view/login", "/view/login/confirm", "/view/logout", "/view/access", "/view/access/confirm");
 
-    private static final Pattern USER = Pattern.compile("/(files|view|view2/recordings)(/.*)?");
+    private static final Pattern USER = Pattern.compile("/(files|view/recordings)(/.*)?");
 
     @Inject
     ApplicationConfiguration config;

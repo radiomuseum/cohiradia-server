@@ -5,7 +5,7 @@
     <h1>Request access</h1>
     <p class="text-muted">An administrator reviews every request. You will receive the decision by e-mail.</p>
     {#if error}<p class="form-error" role="alert">{error}</p>{/if}
-    <form method="post" action="/view2/access">
+    <form method="post" action="/view/access">
         <label for="name">Name</label>
         <input id="name" class="field" name="name" value="{name}" maxlength="100" autocomplete="name" required>
         <label for="email">E-mail</label>
@@ -14,7 +14,7 @@
         <textarea id="reason" class="field" name="reason" rows="5" maxlength="2000" required>{reason}</textarea>
         <button class="btn">Request access</button>
     </form>
-    <p><a href="/view2/login">Already have access? Sign in</a></p>
+    <p><a href="/view/login">Already have access? Sign in</a></p>
 </section>
 {/body}
 {/include}

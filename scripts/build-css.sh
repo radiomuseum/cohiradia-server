@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Compiles the Tailwind source (cohiradia-server/src/main/tailwind/app.css) into the committed
-# stylesheet cohiradia-server/src/main/resources/META-INF/resources/view2/css/app.css.
-# The stylesheet lives under /view2/ because the production reverse proxy (Plesk/nginx) only
-# forwards the known path prefixes (/view2, /api, /files, ...) to the Quarkus app.
+# stylesheet cohiradia-server/src/main/resources/META-INF/resources/view/css/app.css.
+# The stylesheet lives under /view/ because the production reverse proxy (Plesk/nginx) only
+# forwards the known path prefixes (/view, /api, /files, ...) to the Quarkus app.
 #
 # Uses the Tailwind v4 standalone CLI (no Node/npm needed); the binary is downloaded once into
 # scripts/.tailwind/ (git-ignored). Re-run this script whenever utility classes in the Qute
@@ -36,5 +36,5 @@ fi
 
 "$BIN" \
     -i "$ROOT/cohiradia-server/src/main/tailwind/app.css" \
-    -o "$ROOT/cohiradia-server/src/main/resources/META-INF/resources/view2/css/app.css" \
+    -o "$ROOT/cohiradia-server/src/main/resources/META-INF/resources/view/css/app.css" \
     --minify "$@"

@@ -100,7 +100,7 @@ ZIP="$(signed /files/wavzip/100)"
 # ---------- Access control ----------
 code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
 check "anonymous download -> 401"      "401" "$(code "$BASE/files/wav/100?part=0")"
-check "anonymous legacy view -> 401"   "401" "$(code "$BASE/view/recordings")"
+check "anonymous view -> 401"          "401" "$(code "$BASE/view/recordings")"
 check "browser is sent to the login"   "303" "$(code -H "Accept: text/html" "$BASE/view/recordings")"
 check "session gets a signed link"     "302" "$(code -b "$COOKIE" "$BASE/files/wav/100?part=0")"
 check "tampered link -> 401"           "401" "$(code "${WAV/part=0/part=1}")"
@@ -172,9 +172,9 @@ check "series: weekly W44 has the TZ edge event" "yes" "$(echo "$weekly" | grep 
 check "series: bad granularity -> 400" "400" "$(curl -s -b "$COOKIE" -o /dev/null -w "%{http_code}" "$BASE/api/stats/downloads/series?granularity=quarter")"
 
 # ---------- Views ----------
-check "stats page"      "200" "$(curl -s -b "$COOKIE" -o /dev/null -w "%{http_code}" "$BASE/view2/stats")"
-check "stylesheet"      "200" "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/view2/css/app.css")"
-check "recordings page" "200" "$(curl -s -b "$COOKIE" -o /dev/null -w "%{http_code}" "$BASE/view2/recordings/")"
+check "stats page"      "200" "$(curl -s -b "$COOKIE" -o /dev/null -w "%{http_code}" "$BASE/view/stats")"
+check "stylesheet"      "200" "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/view/css/app.css")"
+check "recordings page" "200" "$(curl -s -b "$COOKIE" -o /dev/null -w "%{http_code}" "$BASE/view/recordings/")"
 
 echo
 echo "$pass passed, $fail failed"

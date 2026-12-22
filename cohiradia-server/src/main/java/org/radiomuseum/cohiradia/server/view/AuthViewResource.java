@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.view2;
+package org.radiomuseum.cohiradia.server.view;
 
 import io.quarkus.qute.CheckedTemplate;
 import io.quarkus.qute.TemplateInstance;
@@ -24,7 +24,7 @@ import org.radiomuseum.cohiradia.server.auth.SignatureService;
  * Public pages: magic-link login, logout and the access request form. Links from mails only show a
  * confirmation button; the token is redeemed by the POST, so mail scanners cannot use it up.
  */
-@Path("/view2")
+@Path("/view")
 @Produces(MediaType.TEXT_HTML)
 @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
 public class AuthViewResource {
@@ -65,13 +65,13 @@ public class AuthViewResource {
         logins.requestLogin(email, next);
         return page(200, Templates.message("Check your mailbox",
                 "If this address has access, we have sent a sign-in link to it. The link is valid for 15 minutes.",
-                "/view2/access", "No access yet? Request access", false));
+                "/view/access", "No access yet? Request access", false));
     }
 
     @GET
     @Path("/login/confirm")
     public Response loginConfirmation(@QueryParam("token") String token) {
-        return page(200, Templates.confirm("Sign in", "/view2/login/confirm", token == null ? "" : token, "Sign in"));
+        return page(200, Templates.confirm("Sign in", "/view/login/confirm", token == null ? "" : token, "Sign in"));
     }
 
     @POST
@@ -80,7 +80,7 @@ public class AuthViewResource {
         var login = logins.confirmLogin(token);
         if (login.isEmpty()) {
             return page(400, Templates.message("Link not valid",
-                    "This sign-in link has expired or was already used.", "/view2/login", "Request a new link", false));
+                    "This sign-in link has expired or was already used.", "/view/login", "Request a new link", false));
         }
         var cookie = cookie(signatures.session(login.get().user().id()), (int) config.sessionLifetime().toSeconds());
         var next = login.get().next();
@@ -95,7 +95,7 @@ public class AuthViewResource {
     @Path("/logout")
     @Consumes(MediaType.WILDCARD)
     public Response logout() {
-        return seeOther("/view2/login").cookie(cookie("", 0)).build();
+        return seeOther("/view/login").cookie(cookie("", 0)).build();
     }
 
     @GET
@@ -124,13 +124,13 @@ public class AuthViewResource {
         logins.requestAccess(email, cleanName, cleanReason);
         return page(200, Templates.message("Check your mailbox",
                 "We have sent you a mail. Please open the link in it to continue.",
-                "/view2/login", "Back to sign-in", false));
+                "/view/login", "Back to sign-in", false));
     }
 
     @GET
     @Path("/access/confirm")
     public Response accessConfirmation(@QueryParam("token") String token) {
-        return page(200, Templates.confirm("Confirm your request", "/view2/access/confirm",
+        return page(200, Templates.confirm("Confirm your request", "/view/access/confirm",
                 token == null ? "" : token, "Submit request"));
     }
 
@@ -142,7 +142,7 @@ public class AuthViewResource {
                         "An administrator will review your request. You will receive a mail with the decision.",
                         "https://www.cohiradia.org", "Back to cohiradia.org", false))
                 : page(400, Templates.message("Link not valid",
-                        "This link has expired or was already used.", "/view2/access", "Request access", false));
+                        "This link has expired or was already used.", "/view/access", "Request access", false));
     }
 
     private boolean allowed(HttpServerRequest request) {
@@ -151,7 +151,7 @@ public class AuthViewResource {
 
     private static Response tooManyRequests() {
         return page(429, Templates.message("Too many requests", "Please try again in an hour.",
-                "/view2/login", "Back to sign-in", false));
+                "/view/login", "Back to sign-in", false));
     }
 
     /** Plain header: Response.seeOther() would make it absolute with the host the proxy uses. */

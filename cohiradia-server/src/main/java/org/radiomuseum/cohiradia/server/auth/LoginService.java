@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class LoginService {
 
-    public static final String START_PAGE = "/view2/recordings/";
+    public static final String START_PAGE = "/view/recordings/";
 
     private static final Duration LOGIN_VALIDITY = Duration.ofMinutes(15);
     private static final Duration VERIFY_VALIDITY = Duration.ofHours(24);
@@ -24,7 +24,7 @@ public class LoginService {
     private static final int MAX_PER_CLIENT = 30;
 
     private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\",;:\\\\]+@[^\\s@<>\",;:\\\\]+\\.[^\\s@<>\",;:\\\\]+");
-    private static final Pattern LOCAL_TARGET = Pattern.compile("/(files|view|view2/(recordings|stats|admin))([/?][^\\\\\\s]*)?");
+    private static final Pattern LOCAL_TARGET = Pattern.compile("/(files|view/(recordings|stats|admin))([/?][^\\\\\\s]*)?");
 
     public record Login(User user, String next) {
     }

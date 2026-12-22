@@ -19,7 +19,7 @@ import java.security.MessageDigest;
 import java.util.Optional;
 
 /**
- * Establishes who is calling, for servlets, JAX-RS resources and static files alike:
+ * Establishes who is calling, for JAX-RS resources and static files alike:
  * <ol>
  *   <li>{@code X-Admin-Token} (scripts), only below {@code /api/admin}, fail-closed without config</li>
  *   <li>a signed download link, only for the exact download it was issued for</li>
@@ -105,7 +105,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
                 && accept != null && accept.contains("text/html")
                 && LoginService.isLocalTarget(context.request().uri());
         return Uni.createFrom().item(browser
-                ? new ChallengeData(303, "Location", "/view2/login?next="
+                ? new ChallengeData(303, "Location", "/view/login?next="
                         + URLEncoder.encode(context.request().uri(), StandardCharsets.UTF_8))
                 : new ChallengeData(401, null, null));
     }

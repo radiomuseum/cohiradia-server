@@ -4,7 +4,7 @@
 <header>
     <div>
         <h1>Download-Statistik</h1>
-        <a class="back-link" href="/view2/recordings/">← Aufnahmen</a>
+        <a class="back-link" href="/view/recordings/">← Aufnahmen</a>
     </div>
     <div id="presets" class="inline-flex rounded-full border border-line bg-surface p-1">
         <button class="preset-btn" data-preset="30d">30 T</button>
@@ -286,7 +286,7 @@
             tr.className = 'clickable';
             tr.dataset.name = (t.name || '').toLowerCase();
             tr.innerHTML =
-                '<td><a href="/view2/recordings/' + t.id + '">' + escapeHtml(t.name) + '</a></td>' +
+                '<td><a href="/view/recordings/' + t.id + '">' + escapeHtml(t.name) + '</a></td>' +
                 '<td><div class="flex items-center gap-2">' +
                     '<div class="h-2 flex-1 overflow-hidden rounded-full bg-wash">' +
                         '<div class="h-full rounded-full bg-accent" style="width:' + Math.max(2, Math.round(t.total / max * 100)) + '%"></div>' +
