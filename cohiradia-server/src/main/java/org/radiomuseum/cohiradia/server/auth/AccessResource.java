@@ -57,7 +57,7 @@ public class AccessResource {
     @GET
     @Path("/confirm")
     public Response confirmation(@QueryParam("token") String token) {
-        return AuthPages.confirm("Confirm your request", "/view/access/confirm", token, "Submit request");
+        return AuthPages.confirm("Confirm your request", "/view/access/confirm", token, "Submit request", null);
     }
 
     @POST

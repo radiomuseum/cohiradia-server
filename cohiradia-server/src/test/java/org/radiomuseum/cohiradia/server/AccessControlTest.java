@@ -183,6 +183,40 @@ class AccessControlTest {
     }
 
     @Test
+    void rememberedSessionLastsThirtyDaysOthersEndWithTheBrowser() {
+        long id = newUser();
+        var email = repository.findUser(id).orElseThrow().email();
+        long now = Instant.now().getEpochSecond();
+
+        var plain = signIn(email, null);
+        assertThat(plain.header("Set-Cookie")).doesNotContain("Max-Age").doesNotContain("Expires");
+        assertThat(expiry(plain) - now).isBetween(12 * 3600L, 12 * 3600L + 60);
+
+        var remembered = signIn(email, "true");
+        assertThat(remembered.header("Set-Cookie")).contains("Max-Age=" + 30 * 86400);
+        assertThat(expiry(remembered) - now).isBetween(30 * 86400L, 30 * 86400L + 60);
+    }
+
+    private Response signIn(String email, String remember) {
+        mailbox.clear();
+        form().formParam("email", email).post("/view/login");
+        var token = mailedToken(email);
+        given().get("/view/login/confirm?token=" + token).then()
+                .body(containsString("Keep me signed in for 30 days")).body(not(containsString("checked")));
+        var request = form().redirects().follow(false).formParam("token", token);
+        return (remember == null ? request : request.formParam("remember", remember)).post("/view/login/confirm");
+    }
+
+    private static long expiry(Response response) {
+        return Long.parseLong(response.cookie(SignedIn.COOKIE).split("\\.")[1]);
+    }
+
+    @Test
+    void accessConfirmationHasNoRememberChoice() {
+        given().get("/view/access/confirm?token=x").then().body(not(containsString("signed in")));
+    }
+
+    @Test
     void loginDoesNotRevealUnknownAddresses() {
         long id = newUser();
         var known = form().formParam("email", repository.findUser(id).orElseThrow().email()).post("/view/login");

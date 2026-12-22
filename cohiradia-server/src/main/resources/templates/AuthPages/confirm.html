@@ -5,6 +5,9 @@
     <h1>{title}</h1>
     <form method="post" action="{action}">
         <input type="hidden" name="token" value="{token}">
+        {#if rememberDays}
+        <label class="my-4 block"><input type="checkbox" name="remember" value="true"> Keep me signed in for {rememberDays} days</label>
+        {/if}
         <button class="btn">{button}</button>
     </form>
 </section>

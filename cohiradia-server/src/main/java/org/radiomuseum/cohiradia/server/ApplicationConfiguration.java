@@ -79,9 +79,15 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.auth.initial-admin")
     Optional<String> initialAdmin;
 
+    /** Session lifetime without "keep me signed in"; the cookie also ends with the browser. */
     @Inject
-    @ConfigProperty(name = "rmorg.auth.session-lifetime", defaultValue = "P30D")
+    @ConfigProperty(name = "rmorg.auth.session-lifetime", defaultValue = "PT12H")
     Duration sessionLifetime;
+
+    /** Session lifetime with "keep me signed in". The login page states it in days. */
+    @Inject
+    @ConfigProperty(name = "rmorg.auth.remembered-session-lifetime", defaultValue = "P30D")
+    Duration rememberedSessionLifetime;
 
     @Inject
     @ConfigProperty(name = "rmorg.auth.download-link-lifetime", defaultValue = "PT24H")

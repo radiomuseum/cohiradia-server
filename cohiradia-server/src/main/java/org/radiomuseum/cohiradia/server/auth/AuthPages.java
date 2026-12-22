@@ -12,7 +12,7 @@ final class AuthPages {
     static class Templates {
         static native TemplateInstance login(String next);
         static native TemplateInstance access(String error, String name, String email, String reason);
-        static native TemplateInstance confirm(String title, String action, String token, String button);
+        static native TemplateInstance confirm(String title, String action, String token, String button, Long rememberDays);
         static native TemplateInstance message(String title, String text, String link, String linkText, boolean forward);
     }
 
@@ -27,9 +27,12 @@ final class AuthPages {
         return page(status, Templates.access(error, name, email, reason));
     }
 
-    /** Page behind a mail link: only its button redeems the token, so mail scanners cannot use it up. */
-    static Response confirm(String title, String action, String token, String button) {
-        return page(200, Templates.confirm(title, action, token == null ? "" : token, button));
+    /**
+     * Page behind a mail link: only its button redeems the token, so mail scanners cannot use it up.
+     * With rememberDays it offers to keep the user signed in, null hides that choice.
+     */
+    static Response confirm(String title, String action, String token, String button, Long rememberDays) {
+        return page(200, Templates.confirm(title, action, token == null ? "" : token, button, rememberDays));
     }
 
     static Response message(int status, String title, String text, String link, String linkText, boolean forward) {

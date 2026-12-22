@@ -31,10 +31,14 @@ public class SessionService {
     @Inject
     SignatureService signatures;
 
-    /** Starts the session and sends the browser to the page it came for. */
-    public Response signIn(User user, SignInMethod method, String next) {
-        var lifetime = lifetime(method);
-        var cookie = cookie(signatures.session(user.id(), method, lifetime), (int) lifetime.toSeconds());
+    /**
+     * Starts the session and sends the browser to the page it came for. A remembered session
+     * survives closing the browser, otherwise the cookie is dropped with it.
+     */
+    public Response signIn(User user, SignInMethod method, String next, boolean remember) {
+        var lifetime = lifetime(method, remember);
+        var cookie = cookie(signatures.session(user.id(), method, lifetime),
+                remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);
         var target = isLocalTarget(next) ? next : START_PAGE;
         // A download does not replace the page, so a plain redirect would leave the sign-in button on screen.
         var response = target.startsWith("/files/")
@@ -58,9 +62,9 @@ public class SessionService {
         return target != null && target.length() <= 1000 && LOCAL_TARGET.matcher(target).matches();
     }
 
-    private Duration lifetime(SignInMethod method) {
+    private Duration lifetime(SignInMethod method, boolean remember) {
         return switch (method) {
-            case MAGIC_LINK -> config.sessionLifetime();
+            case MAGIC_LINK -> remember ? config.rememberedSessionLifetime() : config.sessionLifetime();
         };
     }
 
