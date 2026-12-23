@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.security;
 
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.security.identity.SecurityIdentity;

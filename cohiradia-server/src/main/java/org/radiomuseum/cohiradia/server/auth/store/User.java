@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.store;
 
 import org.radiomuseum.cohiradia.server.i18n.Language;
 

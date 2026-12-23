@@ -1,4 +1,7 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.security;
+
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;

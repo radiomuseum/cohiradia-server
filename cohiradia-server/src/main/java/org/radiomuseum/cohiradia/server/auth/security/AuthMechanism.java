@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.security;
 
 import io.quarkus.security.identity.IdentityProviderManager;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -12,6 +12,10 @@ import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.session.SessionService;
+import org.radiomuseum.cohiradia.server.auth.session.SignatureService;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 

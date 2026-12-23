@@ -1,16 +1,17 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.session;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.SneakyThrows;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.shared.OneTimeTokens;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -20,15 +21,13 @@ import java.util.regex.Pattern;
 /**
  * Signs and verifies session cookies and download links with one HMAC-SHA256 key. The signed text
  * starts with its purpose, so a value issued for one use never validates for the other. Whether
- * the user is still active is checked by {@link AuthMechanism} on every request.
+ * the user is still active is checked by {@code AuthMechanism} on every request.
  */
 @ApplicationScoped
 public class SignatureService {
 
     /** Download paths that can be used with a signature instead of a session. */
     static final Pattern SIGNABLE = Pattern.compile("/files/(wav|dat|zip|wavzip|metalink)/\\d{1,9}");
-
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Inject
     ApplicationConfiguration config;
@@ -41,21 +40,8 @@ public class SignatureService {
     @PostConstruct
     void init() {
         var secret = config.authSecret().filter(s -> !s.isBlank())
-                .orElseGet(() -> repository.settingOrStore("signing-key", randomToken()));
+                .orElseGet(() -> repository.settingOrStore("signing-key", OneTimeTokens.randomToken()));
         key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-    }
-
-    /** 256 random bits, hex encoded. */
-    public static String randomToken() {
-        var bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return HexFormat.of().formatHex(bytes);
-    }
-
-    @SneakyThrows
-    public static String sha256(String value) {
-        return HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 
     /** Cookie value {@code <user id>.<expiry>.<sign-in method>.<signature>}. */

@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.session;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.FormParam;

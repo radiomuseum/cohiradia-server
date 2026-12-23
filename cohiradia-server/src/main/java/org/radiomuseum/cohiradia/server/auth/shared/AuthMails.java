@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.shared;
 
 import io.quarkus.logging.Log;
 import io.quarkus.mailer.Mail;
@@ -10,6 +10,8 @@ import io.quarkus.qute.i18n.MessageBundles;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequest;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.radiomuseum.cohiradia.server.i18n.Messages;
 

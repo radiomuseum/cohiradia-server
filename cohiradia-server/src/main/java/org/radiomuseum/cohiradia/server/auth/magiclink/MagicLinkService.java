@@ -1,8 +1,14 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.magiclink;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.radiomuseum.cohiradia.server.auth.AuthRepository.Purpose;
+import org.radiomuseum.cohiradia.server.auth.session.SessionService;
+import org.radiomuseum.cohiradia.server.auth.shared.AuthMails;
+import org.radiomuseum.cohiradia.server.auth.shared.OneTimeTokens;
+import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.Purpose;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Duration;

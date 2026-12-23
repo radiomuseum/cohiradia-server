@@ -1,11 +1,15 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.session;
 
+import io.quarkus.qute.CheckedTemplate;
+import io.quarkus.qute.TemplateInstance;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
-import org.radiomuseum.cohiradia.server.auth.AuthPages.Templates;
+import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.time.Duration;
@@ -29,6 +33,11 @@ public class SessionService {
     private static final Pattern URL_CHARACTERS = Pattern.compile("[\\x21-\\x7e&&[^\\\\]]*");
     private static final Pattern LOCAL_TARGET =
             Pattern.compile("/(files|view/(recordings|stats|admin))([/?][^\\\\\\s]*)?");
+
+    @CheckedTemplate(basePath = "AuthPages")
+    static class Templates {
+        static native TemplateInstance downloadStarting(String link);
+    }
 
     @Inject
     ApplicationConfiguration config;

@@ -1,4 +1,4 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.store;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
@@ -8,7 +8,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
-import org.radiomuseum.cohiradia.server.auth.AccessRequest.Status;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequest.Status;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.sqlite.SQLiteDataSource;
 

@@ -8,10 +8,10 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.radiomuseum.cohiradia.server.auth.AccessRequest;
-import org.radiomuseum.cohiradia.server.auth.AccessRequest.Status;
-import org.radiomuseum.cohiradia.server.auth.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.User;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequest;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequest.Status;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.util.List;

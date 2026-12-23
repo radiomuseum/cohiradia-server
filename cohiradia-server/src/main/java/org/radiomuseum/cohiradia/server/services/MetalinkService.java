@@ -5,7 +5,7 @@ import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingPartDescriptor;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
-import org.radiomuseum.cohiradia.server.auth.SignatureService;
+import org.radiomuseum.cohiradia.server.auth.session.SignatureService;
 
 import java.io.File;
 import java.util.stream.Collectors;

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.radiomuseum.cohiradia.server.auth.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.io.IOException;

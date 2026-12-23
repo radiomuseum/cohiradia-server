@@ -7,7 +7,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Response;
-import org.radiomuseum.cohiradia.server.auth.AuthMechanism;
+import org.radiomuseum.cohiradia.server.auth.security.AuthMechanism;
 import org.radiomuseum.cohiradia.server.services.MetalinkService;
 
 /**

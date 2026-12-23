@@ -1,5 +1,7 @@
-package org.radiomuseum.cohiradia.server.auth;
+package org.radiomuseum.cohiradia.server.auth.accessrequest;
 
+import io.quarkus.qute.CheckedTemplate;
+import io.quarkus.qute.TemplateInstance;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -12,7 +14,8 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.radiomuseum.cohiradia.server.auth.AuthPages.Templates;
+import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
+import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 /** The public form to request access, and the page its confirmation mail links to. */
@@ -26,6 +29,17 @@ public class AccessResource {
 
     static final int MAX_NAME = 100;
     static final int MAX_REASON = 2000;
+
+    /** Mail links open the confirm page: only its button redeems the token, so mail scanners cannot use it up. */
+    @CheckedTemplate(basePath = "AuthPages")
+    static class Templates {
+        static native TemplateInstance access(Invalid error, String name, String email, String reason,
+                                              int maxName, int maxReason);
+        static native TemplateInstance accessSent();
+        static native TemplateInstance accessConfirm(String token);
+        static native TemplateInstance accessSubmitted();
+        static native TemplateInstance accessInvalid();
+    }
 
     @Inject
     AccessService access;
@@ -48,7 +62,7 @@ public class AccessResource {
     public Response request(@FormParam("name") String name, @FormParam("email") String email,
                             @FormParam("reason") String reason, @Context HttpServerRequest request) {
         if (!limiter.allowClient(request)) {
-            return pages.page(429, Templates.tooManyRequests());
+            return pages.page(429, AuthPages.Templates.tooManyRequests());
         }
         // One line only: the name appears in the mail to the admins.
         var cleanName = name == null ? "" : name.replaceAll("\\s+", " ").trim();

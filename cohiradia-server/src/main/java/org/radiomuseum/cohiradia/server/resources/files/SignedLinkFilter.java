@@ -6,8 +6,8 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
-import org.radiomuseum.cohiradia.server.auth.AuthMechanism;
-import org.radiomuseum.cohiradia.server.auth.SignatureService;
+import org.radiomuseum.cohiradia.server.auth.security.AuthMechanism;
+import org.radiomuseum.cohiradia.server.auth.session.SignatureService;
 
 import java.util.regex.Pattern;
 
