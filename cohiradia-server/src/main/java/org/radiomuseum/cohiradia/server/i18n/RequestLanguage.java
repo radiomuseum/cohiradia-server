@@ -7,6 +7,7 @@ import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -27,6 +28,9 @@ public class RequestLanguage {
 
     @Inject
     RoutingContext context;
+
+    @Inject
+    ApplicationConfiguration config;
 
     public Language current() {
         return requested()
@@ -58,6 +62,11 @@ public class RequestLanguage {
 
     public String getEnglishLink() {
         return link(Language.EN);
+    }
+
+    /** Start page of the static site in this language, ending with a slash. */
+    public String getSiteLink() {
+        return config.siteOrigin() + "/" + getCode() + "/";
     }
 
     /** The current page in the given language; for the result of a form that is the form itself. */

@@ -1,0 +1,31 @@
+package org.radiomuseum.cohiradia.server.auth;
+
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+
+/** Who looks at the page, for the navigation in {@code base.html}. */
+@Named("viewer")
+@RequestScoped
+public class Viewer {
+
+    @Inject
+    SecurityIdentity identity;
+
+    @Inject
+    AuthRepository repository;
+
+    public boolean isSignedIn() {
+        return identity.hasRole(AuthMechanism.ROLE_USER);
+    }
+
+    public boolean isAdmin() {
+        return identity.hasRole(AuthMechanism.ROLE_ADMIN);
+    }
+
+    public String getName() {
+        Long id = identity.getAttribute(AuthMechanism.USER_ID);
+        return id == null ? "" : repository.findUser(id).map(User::name).orElse("");
+    }
+}

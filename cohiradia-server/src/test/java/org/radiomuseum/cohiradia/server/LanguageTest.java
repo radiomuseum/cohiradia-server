@@ -78,6 +78,17 @@ class LanguageTest {
     }
 
     @Test
+    void navigationFollowsLanguageAndRole() {
+        given().get("/view/login?lang=de").then().body(containsString("href=\"https://www.cohiradia.org/de/archiv/\">Archiv<"))
+                .body(not(containsString("/view/logout")));
+        long id = repository.saveUser(UUID.randomUUID() + "@example.org", "Hans <b>", false, Language.EN, "test").id();
+        given().cookie(SignedIn.COOKIE, SignedIn.session(id)).get("/view/recordings/").then()
+                .body(containsString("https://www.cohiradia.org/en/archiv/")).body(containsString("/view/logout"))
+                .body(containsString("Hans &lt;b&gt;")).body(not(containsString("/view/stats")));
+        admin().get("/view/recordings/").then().body(containsString("/view/stats")).body(containsString("/view/admin/users"));
+    }
+
+    @Test
     void loginRedirectTakesTheLanguageAlong() {
         given().header("Accept", "text/html").redirects().follow(false).get("/view/recordings/100?lang=de").then()
                 .statusCode(303).header("Location", "/view/login?next=%2Fview%2Frecordings%2F100&lang=de");

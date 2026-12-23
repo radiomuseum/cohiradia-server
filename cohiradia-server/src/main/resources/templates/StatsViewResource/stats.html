@@ -4,7 +4,6 @@
 <header>
     <div>
         <h1>{msg:statsTitle}</h1>
-        <a class="back-link" href="/view/recordings/">← {msg:recordings}</a>
     </div>
     <div id="presets" class="inline-flex rounded-full border border-line bg-surface p-1">
         <button class="preset-btn" data-preset="30d">{msg:statsDays}</button>
@@ -100,8 +99,8 @@
     const css = getComputedStyle(document.documentElement);
     const token = function (name) { return css.getPropertyValue(name).trim(); };
     const textColor = token('--text'), axisColor = token('--muted'), lineColor = token('--border');
-    const accent = token('--accent');
-    const palette = [accent, '#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#fb7185'];
+    const accent = token('--brand');
+    const palette = [accent, '#38bdf8', '#818cf8', '#fbbf24', '#fb7185', '#2dd4bf'];
 
     // ---------- State ----------
     // preset drives the range unless a month/week drill-down chip is active.
@@ -303,7 +302,7 @@
                 '<td><a href="/view/recordings/' + t.id + '">' + escapeHtml(t.name) + '</a></td>' +
                 '<td><div class="flex items-center gap-2">' +
                     '<div class="h-2 flex-1 overflow-hidden rounded-full bg-wash">' +
-                        '<div class="h-full rounded-full bg-accent" style="width:' + Math.max(2, Math.round(t.total / max * 100)) + '%"></div>' +
+                        '<div class="h-full rounded-full bg-brand" style="width:' + Math.max(2, Math.round(t.total / max * 100)) + '%"></div>' +
                     '</div></div></td>' +
                 '<td class="num hide-sm">' + fmtCount(r.wav) + '</td>' +
                 '<td class="num hide-sm">' + fmtCount(r.zip) + '</td>' +

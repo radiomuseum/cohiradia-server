@@ -1,15 +1,10 @@
 {@java.util.List<org.radiomuseum.cohiradia.server.view.ViewResource$RecordingView> recordings}
-{@java.lang.Boolean admin}
 {#include base}
 {#title}{msg:recordings} | Cohiradia{/title}
 {#body}
 <header>
     <h1>Cohiradia {msg:recordings}</h1>
     <span class="count">{msg:recordingCount(recordings.size)}</span>
-    <nav class="flex items-center gap-3 text-sm">
-        {#if admin}<a href="/view/stats">{msg:statistics}</a><a href="/view/admin/users">{msg:users}</a>{/if}
-        <form method="post" action="/view/logout"><button class="btn btn-secondary btn-sm">{msg:signOut}</button></form>
-    </nav>
 </header>
 
 <input type="search" id="filter" class="search" placeholder="{msg:searchRecordings}" autocomplete="off" aria-label="{msg:searchRecordings}">

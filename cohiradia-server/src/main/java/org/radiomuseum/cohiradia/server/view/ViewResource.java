@@ -2,7 +2,6 @@ package org.radiomuseum.cohiradia.server.view;
 
 import io.quarkus.qute.CheckedTemplate;
 import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -13,7 +12,6 @@ import jakarta.ws.rs.core.MediaType;
 import org.radiomuseum.cohiradia.meta.dat.DatFilename;
 import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
-import org.radiomuseum.cohiradia.server.auth.AuthMechanism;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
@@ -47,15 +45,12 @@ public class ViewResource {
     MetadataCache cache;
 
     @Inject
-    SecurityIdentity identity;
-
-    @Inject
     RequestLanguage language;
 
     @CheckedTemplate(requireTypeSafeExpressions = false)
     public static class Templates {
         public static native TemplateInstance recording(RecordingView recording, String waveName);
-        public static native TemplateInstance recordings(List<RecordingView> recordings, boolean admin);
+        public static native TemplateInstance recordings(List<RecordingView> recordings);
     }
 
     @GET
@@ -77,7 +72,7 @@ public class ViewResource {
         var recordings = cache.getAllDescriptors().map(this::view)
                 .sorted(Comparator.comparing(RecordingView::recorded, Comparator.nullsFirst(Comparator.naturalOrder())).reversed())
                 .toList();
-        return language.render(Templates.recordings(recordings, identity.hasRole(AuthMechanism.ROLE_ADMIN)));
+        return language.render(Templates.recordings(recordings));
     }
 
     private RecordingView view(RecordingDescriptor descriptor) {

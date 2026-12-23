@@ -6,26 +6,38 @@
 @import "tailwindcss";
 @source "../resources/templates";
 
-/* Design tokens — single source of truth for light/dark theming. */
+/*
+ * Design tokens, single source of truth for light/dark theming. Values follow www.cohiradia.org
+ * (Docsy/Bootstrap theme: primary #2f2c2e, secondary #99cc00). Links are lighter than there in
+ * dark mode for a readable contrast.
+ */
 :root {
-    --bg: #f6f7f9;
+    --bg: #ffffff;
     --surface: #ffffff;
-    --border: #e2e5ea;
-    --text: #1c2430;
-    --muted: #64748b;
-    --accent: #1565c0;
-    --hover: #f0f4fa;
-    --radius: 12px;
+    --border: #dee2e6;
+    --text: #212529;
+    --muted: #61686e;
+    --accent: #2f2c2e;
+    --brand: #99cc00;
+    --brand-hover: #a8d426;
+    --on-brand: #000000;
+    --hover: #f1f3f5;
+    --stripe: #f8f9fa;
+    --danger: #b02a37;
+    --bar: #2f2c2e;
+    --radius: .375rem;
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0f141a;
-        --surface: #171d26;
-        --border: #262f3b;
-        --text: #e6eaf0;
-        --muted: #94a3b8;
-        --accent: #5aa2f0;
-        --hover: #1e2732;
+        --bg: #212529;
+        --surface: #212529;
+        --border: #495057;
+        --text: #dee2e6;
+        --muted: #a7acb1;
+        --accent: #c9c7c9;
+        --hover: #343a40;
+        --stripe: #2b3035;
+        --danger: #ea868f;
     }
 }
 
@@ -37,6 +49,8 @@
     --color-ink: var(--text);
     --color-muted: var(--muted);
     --color-accent: var(--accent);
+    --color-brand: var(--brand);
+    --color-on-brand: var(--on-brand);
     --color-wash: var(--hover);
     --radius-card: var(--radius);
     --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -48,15 +62,42 @@
         color: var(--text);
         font-family: var(--font-sans);
         line-height: 1.5;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        color-scheme: light dark;
     }
-    a { color: var(--accent); }
-    h1 { font-size: 1.6rem; font-weight: 700; margin: 0; }
-    h2 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .75rem; }
+    a { color: var(--accent); text-decoration: underline; }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    h1 { font-size: 2rem; font-weight: 500; line-height: 1.2; margin: 0; }
+    h2 { font-size: 1.35rem; font-weight: 500; line-height: 1.2; margin: 2rem 0 .75rem; }
     h2 .hint { font-weight: 400; font-size: .8rem; color: var(--muted); }
 }
 
 @layer components {
-    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    .container { width: 100%; max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; flex: 1; }
+
+    /* Menu of www.cohiradia.org */
+    .site-nav {
+        display: flex; align-items: center; gap: 1.5rem; min-height: 4rem; padding: .5rem 1.25rem;
+        background: var(--bar); color: #fff;
+    }
+    .site-nav a { color: rgb(255 255 255 / .7); text-decoration: none; white-space: nowrap; }
+    .site-nav a:hover, .site-nav a.active { color: #fff; }
+    .site-nav .site-brand { color: #fff; font-size: 1.25rem; font-weight: 700; }
+    .site-links { display: flex; gap: 1rem; flex: 1; overflow-x: auto; }
+    .site-languages { display: flex; gap: .6rem; }
+    .site-languages .active { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+    /* Functions of this server, below the site menu */
+    .app-nav {
+        display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.25rem; padding: .5rem 1.25rem;
+        background: var(--stripe); border-bottom: 1px solid var(--border);
+    }
+    .app-nav a { text-decoration: none; font-weight: 500; }
+    .app-nav a:hover { text-decoration: underline; }
+    .app-nav form { display: flex; align-items: center; gap: .75rem; margin-left: auto; font-size: .9rem; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     .count { color: var(--muted); font-size: .9rem; }
 
@@ -75,7 +116,7 @@
         border: 1px solid var(--border);
         border-radius: var(--radius);
     }
-    .search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .search:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
 
     /* Card */
     .card {
@@ -93,11 +134,11 @@
         color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600;
     }
     tbody tr { border-top: 1px solid var(--border); }
+    tbody tr:nth-child(odd) { background: var(--stripe); }
     tbody tr:hover { background: var(--hover); }
     tbody tr:first-child { border-top: none; }
     tbody tr.clickable { cursor: pointer; }
-    td a { text-decoration: none; font-weight: 600; }
-    td a:hover { text-decoration: underline; }
+    td a { font-weight: 500; }
     .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
     .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); display: none; }
 
@@ -130,31 +171,38 @@
     .field {
         display: block; width: 100%; margin: .25rem 0 1rem; padding: .6rem .8rem;
         color: var(--text); background: var(--bg);
-        border: 1px solid var(--border); border-radius: 8px;
+        border: 1px solid var(--border); border-radius: var(--radius);
     }
-    .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .form-error { margin: .75rem 0; font-weight: 600; color: #d32f2f; }
+    .field:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+    .form-error { margin: .75rem 0; font-weight: 600; color: var(--danger); }
     .btn {
-        cursor: pointer; padding: .5rem 1rem; border: 1px solid var(--accent); border-radius: 8px;
-        background: var(--accent); color: #fff; font-weight: 600;
+        cursor: pointer; padding: .375rem .75rem; border: 1px solid var(--brand); border-radius: var(--radius);
+        background: var(--brand); color: var(--on-brand); font-weight: 500;
     }
-    .btn-secondary { background: transparent; color: var(--accent); }
+    .btn:hover { background: var(--brand-hover); }
+    .btn-secondary { background: transparent; border-color: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: var(--hover); }
     .btn-sm { padding: .2rem .6rem; font-size: .85rem; }
 
-    footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; }
+    .site-footer {
+        padding: 1.5rem 1.25rem; text-align: center; font-size: .875rem; background: #212529; color: #fff;
+        border-top: 1px solid var(--border);
+    }
+    .site-footer a { color: #dceaff; }
 
     /* Charts */
     .chart { width: 100%; height: 380px; }
     .chart-sm { height: 300px; }
     .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .card + .card, .chart-grid { margin-top: 1rem; }
+    .grid > .card, .chart-grid > .card { margin-top: 0; }
 
     /* Stats dashboard: segmented range control */
     .preset-btn {
         @apply cursor-pointer rounded-full px-3 py-1 text-sm text-muted transition-colors;
     }
     .preset-btn:hover { @apply text-ink; }
-    .preset-btn.active { @apply bg-accent font-semibold text-white; }
+    .preset-btn.active { @apply bg-brand font-semibold text-on-brand; }
 
     /* Stats dashboard: active filter chips */
     .chip {
@@ -165,7 +213,10 @@
 
     @media (max-width: 640px) {
         .hide-sm { display: none; }
-        h1 { font-size: 1.3rem; }
+        h1 { font-size: 1.6rem; }
+        .site-nav { flex-wrap: wrap; gap: .25rem 1rem; }
+        .site-links { order: 1; flex-basis: 100%; padding-bottom: .25rem; }
+        .site-languages { margin-left: auto; }
         .chart-grid { grid-template-columns: 1fr; }
     }
 }

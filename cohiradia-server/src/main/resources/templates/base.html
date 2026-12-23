@@ -8,14 +8,44 @@
     <link rel="stylesheet" href="/view/css/app.css"/>
 </head>
 <body>
-<div class="container">
+{! Same menu as www.cohiradia.org (Hugo), keep both in step. !}
+{#let site=inject:language.siteLink}
+<nav class="site-nav" aria-label="Cohiradia">
+    <a class="site-brand" href="{site}">Cohiradia</a>
+    <div class="site-links">
+        <a href="{site}about/">About</a>
+        <a class="active" href="{site}archiv/">{msg:navArchive}</a>
+        <a href="{site}archiv/jukebox/">Jukebox</a>
+        <a href="{site}docs/getting_started/">Getting Started</a>
+        <a href="{site}docs/documentation/">{msg:navDocumentation}</a>
+        <a href="{site}blog/news/">News</a>
+        <a href="{site}blog/gallery/">Gallery</a>
+    </div>
+    <div class="site-languages" role="group" aria-label="{msg:languageLabel}">
+        <a href="{inject:language.germanLink}" lang="de" hreflang="de" title="Deutsch"{#if inject:language.code == 'de'} class="active" aria-current="true"{/if}>DE</a>
+        <a href="{inject:language.englishLink}" lang="en" hreflang="en" title="English"{#if inject:language.code == 'en'} class="active" aria-current="true"{/if}>EN</a>
+    </div>
+</nav>
+{/let}
+{#if inject:viewer.signedIn}
+<nav class="app-nav" aria-label="{msg:navArchive}">
+    <a href="/view/recordings/">{msg:recordings}</a>
+    {#if inject:viewer.admin}
+    <a href="/view/stats">{msg:statistics}</a>
+    <a href="/view/admin/users">{msg:users}</a>
+    {/if}
+    <form method="post" action="/view/logout">
+        <span class="hide-sm text-muted">{inject:viewer.name}</span>
+        <button class="btn btn-secondary btn-sm">{msg:signOut}</button>
+    </form>
+</nav>
+{/if}
+<main class="container">
     {#insert body}{/}
-    <footer>{msg:poweredBy} <a href="https://www.radiomuseum.org">radiomuseum.org</a>.
-        <nav class="float-right" aria-label="{msg:languageLabel}">
-            <a href="{inject:language.germanLink}" lang="de" hreflang="de">Deutsch</a> ·
-            <a href="{inject:language.englishLink}" lang="en" hreflang="en">English</a>
-        </nav>
-    </footer>
-</div>
+</main>
+<footer class="site-footer">
+    Cohiradia | <a href="https://www.radiomuseum.org">Radiomuseum.org</a> |
+    <a href="https://www.radiomuseum.org/dsp_imprint.cfm?language_id=1">{msg:imprint}</a>
+</footer>
 </body>
 </html>

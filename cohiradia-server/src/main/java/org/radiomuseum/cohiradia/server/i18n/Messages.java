@@ -14,9 +14,6 @@ public interface Messages {
     String localeTag();
 
     @Message
-    String poweredBy();
-
-    @Message
     String languageLabel();
 
     @Message
@@ -324,4 +321,13 @@ public interface Messages {
 
     @Message
     String mailRejected();
+
+    @Message
+    String navArchive();
+
+    @Message
+    String navDocumentation();
+
+    @Message
+    String imprint();
 }
