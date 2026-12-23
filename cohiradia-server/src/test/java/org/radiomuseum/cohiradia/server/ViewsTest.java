@@ -6,6 +6,9 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
 import static io.restassured.RestAssured.get;
 
 /** The HTML views render and the compiled stylesheet is served from the proxied /view prefix. */
@@ -59,5 +62,15 @@ class ViewsTest {
                 .body(Matchers.containsString("<h1>UNINDEXED</h1>"))
                 .body(Matchers.containsString("/files/wav/200?part=0"));
         get("/view/recordings/999").then().statusCode(404);
+    }
+
+    @Test
+    void stylesheetUrlChangesWithItsContent() throws Exception {
+        var css = get("/view/css/app.css").then().statusCode(200).extract().asByteArray();
+        var hash = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(css), 0, 6);
+        var link = "/view/css/app.css?v=" + hash;
+        get("/view/login").then().body(Matchers.containsString("href=\"" + link + "\""));
+        get(link).then().statusCode(200);
     }
 }
