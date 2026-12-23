@@ -1,0 +1,12 @@
+.git
+.idea
+.claude
+.env
+**/target
+**/.claude
+**/application-dev.properties
+**/*.db*
+plans
+scripts
+Dockerfile
+compose.yaml

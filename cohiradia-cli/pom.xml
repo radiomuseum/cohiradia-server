@@ -12,8 +12,8 @@
     <artifactId>cohiradia-cli</artifactId>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <!-- One file that can be copied to any machine with Java. -->
+        <quarkus.package.jar.type>uber-jar</quarkus.package.jar.type>
         <quarkus.package.jar.add-runner-suffix>true</quarkus.package.jar.add-runner-suffix>
     </properties>
 
@@ -85,13 +85,13 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.10.1</version>
+                <version>${compiler-plugin.version}</version>
                 <configuration>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
-                            <version>1.18.46</version>
+                            <version>1.18.48</version>
                         </path>
                         <path>
                             <groupId>info.picocli</groupId>

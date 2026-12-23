@@ -60,11 +60,18 @@ class AccessControlTest {
             "/view/recordings", "/view/recordings/", "/view/recordings/100", "/view/stats", "/view/unknown", "/view/admin/users",
             "/api/stats/overview", "/api/admin/users", "/api/admin/access-requests", "/unknown",
             "/api/metadata/../stats/overview", "/api/metadata/%2e%2e/stats/overview",
-            "/api/metadata%2F..%2Fstats%2Foverview", "/api/metadata/..%2F..%2Fview/recordings",
             "/view/css/app.css/../../recordings/", "//view/recordings", "/view;x/recordings"})
     void anonymousIsRejected(String path) {
         given().urlEncodingEnabled(false).get(path).then().statusCode(401);
         given().urlEncodingEnabled(false).head(path).then().statusCode(401);
+    }
+
+    /** Quarkus refuses paths that change their meaning when decoded, even for admins (CVE-2026-121844). */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/metadata%2F..%2Fstats%2Foverview", "/api/metadata/..%2F..%2Fview/recordings"})
+    void ambiguousPathsAreRefused(String path) {
+        given().urlEncodingEnabled(false).get(path).then().statusCode(400);
+        as(1).urlEncodingEnabled(false).get(path).then().statusCode(400);
     }
 
     @ParameterizedTest

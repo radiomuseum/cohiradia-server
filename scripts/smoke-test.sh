@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# End-to-end smoke test for cohiradia-server: starts the uber-jar against synthetic test data in a
+# End-to-end smoke test for cohiradia-server: starts the packaged server against synthetic test data in a
 # temp directory and verifies the file endpoints (HEAD/GET headers, delivered bytes, 404s), the
 # access control, download-stats recording and the stats API (time buckets, gap filling, timezone edge case).
 #
 # Usage: scripts/smoke-test.sh
-#   - builds the runner jar first if it is missing (needs JAVA_HOME on macOS)
+#   - builds the server first if it is missing (needs JAVA_HOME on macOS)
 #   - SMOKE_PORT overrides the HTTP port (default 8199)
 set -uo pipefail
 
@@ -13,11 +13,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${SMOKE_PORT:-8199}"
 JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 
-JAR="$(ls "$ROOT"/cohiradia-server/target/cohiradia-server-*-runner.jar 2>/dev/null | head -1)"
-if [ -z "$JAR" ]; then
-    echo "Runner jar missing, building ..."
+JAR="$ROOT/cohiradia-server/target/quarkus-app/quarkus-run.jar"
+if [ ! -f "$JAR" ]; then
+    echo "Server missing, building ..."
     (cd "$ROOT" && ./mvnw -pl cohiradia-server -am package -DskipTests -q) || exit 1
-    JAR="$(ls "$ROOT"/cohiradia-server/target/cohiradia-server-*-runner.jar | head -1)"
 fi
 
 # ---------- Synthetic test data ----------
@@ -64,7 +63,7 @@ signed() { # path [part] -> signed download URL
 COOKIE="cohiradia_session=1.$EXPIRES.magic-link.$(hmac "session|1|$EXPIRES|magic-link")"
 
 # ---------- Start server ----------
-"$JAVA" \
+"$JAVA" --enable-native-access=ALL-UNNAMED \
     -Drmorg.meta.base="$T/meta" -Drmorg.descriptor.base="$T/desc" -Drmorg.storage.base="$T/store" \
     -Drmorg.stats.log="$T/download-stats.jsonl" -Drmorg.auth.db="$T/auth.db" \
     -Drmorg.auth.secret="$SECRET" -Drmorg.auth.initial-admin="admin@example.org" -Dquarkus.http.port="$PORT" \

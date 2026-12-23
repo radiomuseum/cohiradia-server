@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Cohiradia serves archived SDR (software-defined radio) recordings for the Radiomuseum. It hosts large WAV/DAT IQ recording files, exposes metadata about them, and provides tooling to validate, transform, and repair the recording files and their metadata. It is a Quarkus (Java 17) multi-module Maven project that builds to GraalVM native images.
+Cohiradia serves archived SDR (software-defined radio) recordings for the Radiomuseum. It hosts large WAV/DAT IQ recording files, exposes metadata about them, and provides tooling to validate, transform, and repair the recording files and their metadata. It is a Quarkus 3.40 LTS (Java 25) multi-module Maven project. The server runs as a Docker image on the JVM; there are no native images.
 
 ## Modules
 
@@ -17,7 +17,7 @@ Cohiradia serves archived SDR (software-defined radio) recordings for the Radiom
   - `utils/` — byte-level helpers (`ByteUtils`, `ByteArrayBuilder`) and `JacksonFactory` (shared YAML/JSON mappers).
   - `lts/` — long-term storage abstraction (`Storage`/`Bucket`); `StorageImpl` is currently a stub.
 - **cohiradia-server** — Quarkus REST app that serves recordings and metadata. Depends on cohiradia-meta.
-- **cohiradia-cli** — Picocli command-line tool for batch metadata/file operations. Depends on cohiradia-meta. Its `pom.xml` builds the runnable native image.
+- **cohiradia-cli** — Picocli command-line tool for batch metadata/file operations. Depends on cohiradia-meta. Builds a single uber-jar (`target/*-runner.jar`), needs Java 25 where it runs.
 
 Dependency direction: `server` and `cli` both depend on `meta`; `meta` depends on nothing internal.
 
@@ -91,26 +91,26 @@ Use the Maven wrapper (`./mvnw`) from the repo root.
 # Run the CLI in dev mode, passing args after --
 ./mvnw -pl cohiradia-cli quarkus:dev -Dquarkus.args="validate ..."
 
-# Native build (GraalVM) — required for the Docker images
-./mvnw clean install -Pnative
+# Docker image of the server (runs all tests inside the build, needs no local JDK)
+scripts/docker-build.sh
 
 # Rebuild the committed Tailwind CSS after changing utility classes in Qute templates
 # (downloads the standalone Tailwind CLI once into scripts/.tailwind/, no Node needed)
 scripts/build-css.sh
 
-# Smoke test against the packaged uber-jar (the JUnit e2e tests cover the same ground
+# Smoke test against the packaged server (the JUnit e2e tests cover the same ground
 # in-process; this script additionally verifies the real deployment artifact)
 scripts/smoke-test.sh
 ```
 
-Docker: `Dockerfile` builds and packages the **CLI** native runner (despite the name); `Dockerfile.cli` builds the CLI standalone. Both use the Quarkus native-image builder image.
+Docker (server only): `Dockerfile` (multi-stage, fast-jar on Temurin 25), `compose.yaml` and `.env` (copy of `.env.example`, git-ignored, holds the whole configuration as environment variables: `rmorg.auth.initial-admin` → `RMORG_AUTH_INITIAL_ADMIN`). Descriptor and storage directories are mounted under the same path as on the host, because `descriptor.yaml` contains absolute `base-path`s. The port is only bound to 127.0.0.1 for the reverse proxy; the network has a fixed subnet so its gateway can be the trusted proxy. New required settings belong into `.env.example`.
 
 ## Conventions
 
 - **Lombok** is used throughout (`@Data`, `@Builder`, `@Getter`, `@SneakyThrows`, `@Accessors(fluent = true)`). Note the mix of styles: meta domain classes (`RecordingDescriptor`) use **fluent accessors** (`descriptor.name()`), while `MetaData` uses standard bean getters (`getUri()`). Match the surrounding class.
 - **CDI**: prefer `@Dependent`/`@ApplicationScoped` beans and field `@Inject` (the existing pattern), not constructor injection.
 - **Jackson** YAML/JSON mappers must be obtained from `JacksonFactory` so JSR-310 date handling stays consistent. YAML keys are kebab-case via `@JsonProperty`.
-- Native-image builds are sensitive to reflection; the `cohiradia-meta` `pom.xml` runs the Jandex plugin so its beans are indexed for Quarkus/Arc.
+- The `cohiradia-meta` `pom.xml` runs the Jandex plugin so its beans are indexed for Quarkus/Arc.
 - **Styling** uses Tailwind v4: source of truth is `cohiradia-server/src/main/tailwind/app.css` (design tokens + legacy component classes); `scripts/build-css.sh` compiles it to the **committed** `META-INF/resources/view/css/app.css`, which `base.html` links. Look, colours and the menu in `base.html` follow www.cohiradia.org (Docsy/Bootstrap); update the menu here when it changes there. Primary actions and charts use `--brand` (green). Never edit the compiled file; re-run the script after changing classes in templates and commit the output. Time-based stats bucketing is fixed to `Europe/Zurich` (`DownloadStatsRepository.ZONE`).
 - **Static assets must live under an already-proxied path prefix** (e.g. `/view/...`): the production reverse proxy (Plesk/nginx on cohiradia.radiomuseum.org) only forwards the known prefixes (`/view`, `/api`, `/files`, `/patch`) to Quarkus — a new top-level path returns a bare nginx 404 until the proxy config is extended.
-- The whole project builds `uber-jar` by default (`quarkus.package.jar.type` in the root pom).
+- Packaging: server as Quarkus fast-jar (`target/quarkus-app/`), CLI as uber-jar.

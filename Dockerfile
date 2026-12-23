@@ -1,32 +1,20 @@
-## Stage 1 : build with maven builder image with native capabilities
-FROM quay.io/quarkus/ubi-quarkus-native-image:22.0-java17 AS build
-COPY --chown=quarkus:quarkus mvnw /code/mvnw
-COPY --chown=quarkus:quarkus .mvn /code/.mvn
-COPY --chown=quarkus:quarkus pom.xml /code/
-USER quarkus
-WORKDIR /code
+# Image of cohiradia-server. Build it with scripts/docker-build.sh, run it with compose.yaml.
 
-COPY --chown=quarkus:quarkus ./cohiradia-meta /code/cohiradia-meta
-COPY --chown=quarkus:quarkus ./cohiradia-cli /code/cohiradia-cli
-COPY --chown=quarkus:quarkus ./cohiradia-server /code/cohiradia-server
-COPY --chown=quarkus:quarkus ./cohiradia-db /code/cohiradia-db
+# The jars do not depend on the platform, so the build always runs natively on the build machine.
+FROM --platform=$BUILDPLATFORM docker.io/library/eclipse-temurin:25-jdk AS build
+WORKDIR /src
+COPY . .
+ARG MAVEN_ARGS=""
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -pl cohiradia-server -am package $MAVEN_ARGS
 
-RUN ./mvnw -B org.apache.maven.plugins:maven-dependency-plugin:3.1.2:go-offline
-
-RUN ./mvnw clean verify -Pnative
-
-## Stage 2 : create the docker final image
-FROM quay.io/quarkus/quarkus-micro-image:1.0
-WORKDIR /work/
-COPY --from=build /code/cohiradia-cli/target/*-runner /work/application
-
-# set up permissions for user `1001`
-RUN chmod 775 /work /work/application \
-  && chown -R 1001 /work \
-  && chmod -R "g+rwX" /work \
-  && chown -R 1001:root /work
-
+FROM docker.io/library/eclipse-temurin:25-jre
+WORKDIR /app
+# Separate layers: libraries rarely change.
+COPY --from=build /src/cohiradia-server/target/quarkus-app/lib/ lib/
+COPY --from=build /src/cohiradia-server/target/quarkus-app/quarkus/ quarkus/
+COPY --from=build /src/cohiradia-server/target/quarkus-app/app/ app/
+COPY --from=build /src/cohiradia-server/target/quarkus-app/quarkus-run.jar ./
+EXPOSE 8080
 USER 1001
-
-CMD ["./application"]
-
+# Native access: sqlite-jdbc. user.home: JGit needs a writable home, any uid may run the container.
+ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-Duser.home=/tmp", "-jar", "quarkus-run.jar"]
