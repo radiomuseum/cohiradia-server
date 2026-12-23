@@ -24,6 +24,9 @@ public class SessionService {
 
     private static final String START_PAGE = "/view/recordings/";
     private static final String LOGIN_PAGE = "/view/login";
+    private static final int MAX_TARGET = 1000;
+    /** Printable ASCII without backslash, which browsers treat as a slash. */
+    private static final Pattern URL_CHARACTERS = Pattern.compile("[\\x21-\\x7e&&[^\\\\]]*");
     private static final Pattern LOCAL_TARGET =
             Pattern.compile("/(files|view/(recordings|stats|admin))([/?][^\\\\\\s]*)?");
 
@@ -51,7 +54,7 @@ public class SessionService {
         var lifetime = lifetime(method, remember);
         var cookie = cookie(signatures.session(user.id(), method, lifetime),
                 remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);
-        var target = isLocalTarget(next) ? next : START_PAGE;
+        var target = isAllowedTarget(next) ? next : START_PAGE;
         // A download does not replace the page, so a plain redirect would leave the sign-in button on screen.
         var response = target.startsWith("/files/")
                 ? Response.fromResponse(pages.page(200, Templates.downloadStarting(target)))
@@ -59,8 +62,8 @@ public class SessionService {
         return response.cookie(cookie).build();
     }
 
-    public Response signOut() {
-        return seeOther(LOGIN_PAGE).cookie(cookie("", 0)).build();
+    public Response signOut(String next) {
+        return seeOther(isAllowedTarget(next) ? next : LOGIN_PAGE).cookie(cookie("", 0)).build();
     }
 
     /** User id of a valid session cookie; whether that user is still active is up to the caller. */
@@ -68,9 +71,15 @@ public class SessionService {
         return signatures.verifySession(cookie);
     }
 
-    /** Only pages of this application are valid targets after the sign-in. */
+    /** Where users may be sent after signing in or out: this application and the static site. */
+    public boolean isAllowedTarget(String target) {
+        return isLocalTarget(target) || target != null && target.length() <= MAX_TARGET
+                && target.startsWith(config.siteOrigin() + "/") && URL_CHARACTERS.matcher(target).matches();
+    }
+
+    /** Pages of this application. */
     public static boolean isLocalTarget(String target) {
-        return target != null && target.length() <= 1000 && LOCAL_TARGET.matcher(target).matches();
+        return target != null && target.length() <= MAX_TARGET && LOCAL_TARGET.matcher(target).matches();
     }
 
     private Duration lifetime(SignInMethod method, boolean remember) {

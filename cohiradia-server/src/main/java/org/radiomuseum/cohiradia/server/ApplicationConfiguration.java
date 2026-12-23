@@ -93,4 +93,18 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.auth.download-link-lifetime", defaultValue = "PT24H")
     Duration downloadLinkLifetime;
 
+    /**
+     * The static site (Hugo) that links here. It may read {@code /api/userinfo} with the session
+     * cookie, sign users out and is a valid target after sign-in and sign-out. Must share the
+     * registrable domain with {@link #publicBaseUrl}, otherwise browsers withhold the cookie.
+     */
+    @Inject
+    @ConfigProperty(name = "rmorg.site.base-url", defaultValue = "https://www.cohiradia.org")
+    String siteBaseUrl;
+
+    /** {@link #siteBaseUrl} as browsers send it in the Origin header. */
+    public String siteOrigin() {
+        return siteBaseUrl.replaceAll("/+$", "");
+    }
+
 }

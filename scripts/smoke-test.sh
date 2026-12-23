@@ -104,6 +104,7 @@ check "anonymous view -> 401"          "401" "$(code "$BASE/view/recordings")"
 check "browser is sent to the login"   "303" "$(code -H "Accept: text/html" "$BASE/view/recordings")"
 check "session gets a signed link"     "302" "$(code -b "$COOKIE" "$BASE/files/wav/100?part=0")"
 check "tampered link -> 401"           "401" "$(code "${WAV/part=0/part=1}")"
+check "userinfo without session"       '{"authenticated":false}' "$(curl -s "$BASE/api/userinfo")"
 check "torrent disabled -> 404"        "404" "$(code -b "$COOKIE" "$BASE/files/torrent/100")"
 
 # ---------- File endpoints: HEAD ----------

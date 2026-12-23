@@ -15,13 +15,16 @@ import org.radiomuseum.cohiradia.server.auth.SessionService;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.radiomuseum.cohiradia.server.TestDataResource.ADMIN_EMAIL;
 import static org.radiomuseum.cohiradia.server.TestDataResource.ADMIN_TOKEN;
 import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
@@ -32,6 +35,7 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
 class AccessControlTest {
 
     private static final String ORIGIN = "https://cohiradia.radiomuseum.org";
+    private static final String SITE = "https://www.cohiradia.org";
     private static final String WAV = "/files/wav/" + RECORDING_ID;
 
     @Inject
@@ -39,6 +43,9 @@ class AccessControlTest {
 
     @Inject
     AuthRepository repository;
+
+    @Inject
+    SessionService sessions;
 
     @BeforeEach
     void clearMailbox() {
@@ -62,7 +69,7 @@ class AccessControlTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/metadata", "/api/metadata/100", "/api/metadata/info-metadata",
-            "/view/css/app.css", "/view/login", "/view/access"})
+            "/api/userinfo", "/view/css/app.css", "/view/login", "/view/access"})
     void publicPathsNeedNoLogin(String path) {
         given().get(path).then().statusCode(200);
     }
@@ -236,6 +243,55 @@ class AccessControlTest {
         for (var target : new String[]{null, "", "/", "//evil.example", "https://evil.example", "/\\evil.example",
                 "/view/\\evil", "/view/a\r\nSet-Cookie: x", "/viewer", "/view/logout"}) {
             assertThat(SessionService.isLocalTarget(target)).as(target).isFalse();
+        }
+    }
+
+    // ---------- Static site www.cohiradia.org ----------
+
+    @Test
+    void userInfoReportsTheSession() {
+        given().get("/api/userinfo").then().statusCode(200).header("Cache-Control", "no-store")
+                .body(equalTo("{\"authenticated\":false}"));
+        long id = newUser();
+        as(id).get("/api/userinfo").then().statusCode(200)
+                .body("authenticated", equalTo(true)).body("name", equalTo("Test")).body("roles", equalTo(List.of("user")));
+        as(1).get("/api/userinfo").then().body("roles", equalTo(List.of("admin", "user")));
+        changeUser(id, "{\"active\":false}");
+        as(id).get("/api/userinfo").then().statusCode(200).body(equalTo("{\"authenticated\":false}"));
+    }
+
+    @Test
+    void onlyTheSiteMayReadUserInfoWithCookies() {
+        as(1).header("Origin", SITE).get("/api/userinfo").then().header("Vary", containsString("Origin"))
+                .header("Access-Control-Allow-Origin", SITE).header("Access-Control-Allow-Credentials", "true");
+        for (var origin : new String[]{"https://cohiradia.org.evil.example", "http://www.cohiradia.org", "null"}) {
+            as(1).header("Origin", origin).get("/api/userinfo").then().header("Access-Control-Allow-Origin", nullValue());
+        }
+        as(1).header("Origin", SITE).get("/api/admin/users").then().header("Access-Control-Allow-Origin", nullValue());
+    }
+
+    @Test
+    void siteMaySignOutButNotAdminister() {
+        given().contentType("application/x-www-form-urlencoded").header("Origin", SITE).redirects().follow(false)
+                .formParam("next", SITE + "/de/archiv/").post("/view/logout").then().statusCode(303)
+                .header("Location", SITE + "/de/archiv/").cookie(SignedIn.COOKIE, "");
+        form().redirects().follow(false).formParam("next", "https://evil.example/").post("/view/logout").then()
+                .header("Location", "/view/login");
+        as(1).header("Origin", SITE).post("/api/admin/reload").then().statusCode(403);
+        given().contentType("application/x-www-form-urlencoded").header("Origin", SITE)
+                .formParam("email", ADMIN_EMAIL).post("/view/login").then().statusCode(401);
+    }
+
+    @Test
+    void loginReturnsToTheSite() {
+        var page = SITE + "/de/archiv/detail/?id=100";
+        given().queryParam("next", page).get("/view/login").then().body(containsString("value=\"" + page + "\""));
+        form().formParam("email", ADMIN_EMAIL).formParam("next", page).post("/view/login");
+        form().redirects().follow(false).formParam("token", mailedToken(ADMIN_EMAIL)).post("/view/login/confirm")
+                .then().statusCode(303).header("Location", page);
+        for (var target : new String[]{SITE, SITE + ".evil.example/", SITE + "@evil.example/", "http://www.cohiradia.org/",
+                SITE + "/\\evil", SITE + "/a\r\nX: y", SITE + "/ü", "javascript:alert(1)", "//www.cohiradia.org/"}) {
+            assertThat(sessions.isAllowedTarget(target)).as(target).isFalse();
         }
     }
 

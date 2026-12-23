@@ -22,6 +22,9 @@ public class MagicLinkService {
     AuthRepository repository;
 
     @Inject
+    SessionService sessions;
+
+    @Inject
     OneTimeTokens tokens;
 
     @Inject
@@ -35,7 +38,7 @@ public class MagicLinkService {
         repository.findUser(email).filter(User::active)
                 .filter(user -> limiter.allowAddress("login", user.email()))
                 .ifPresent(user -> mails.loginLink(user.email(), language, tokens.issue(Purpose.LOGIN, user.id(),
-                        SessionService.isLocalTarget(next) ? next : null, VALIDITY), VALIDITY));
+                        sessions.isAllowedTarget(next) ? next : null, VALIDITY), VALIDITY));
     }
 
     public Optional<Confirmed> confirm(String token) {

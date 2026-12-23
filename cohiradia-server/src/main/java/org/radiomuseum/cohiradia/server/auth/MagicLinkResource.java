@@ -42,7 +42,7 @@ public class MagicLinkResource {
 
     @GET
     public Response form(@QueryParam("next") String next) {
-        return pages.page(200, Templates.login(SessionService.isLocalTarget(next) ? next : ""));
+        return pages.page(200, Templates.login(sessions.isAllowedTarget(next) ? next : ""));
     }
 
     @POST

@@ -22,14 +22,16 @@ import java.util.regex.Pattern;
 public class AccessPolicy implements HttpSecurityPolicy {
 
     /**
-     * Read-only metadata, used by the static site cohiradia.org without login. Matched strictly:
+     * Read-only metadata and the sign-in state, used by the static site cohiradia.org without login. Matched strictly:
      * encoded separators must not turn a public prefix into a way to other paths.
      */
     private static final Pattern PUBLIC_READ =
-            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/view/css/app\\.css");
+            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/api/userinfo|/view/css/app\\.css");
+
+    private static final String LOGOUT = "/view/logout";
 
     private static final Set<String> PUBLIC_FORMS = Set.of(
-            "/view/login", "/view/login/confirm", "/view/logout", "/view/access", "/view/access/confirm");
+            "/view/login", "/view/login/confirm", LOGOUT, "/view/access", "/view/access/confirm");
 
     private static final Pattern USER = Pattern.compile("/(files|view/recordings)(/.*)?");
 
@@ -50,7 +52,8 @@ public class AccessPolicy implements HttpSecurityPolicy {
             return CheckResult.permit();
         }
         if (PUBLIC_FORMS.contains(path)) {
-            return read || sameOrigin(context) ? CheckResult.permit() : CheckResult.deny();
+            return read || sameOrigin(context) || path.equals(LOGOUT) && fromSite(context)
+                    ? CheckResult.permit() : CheckResult.deny();
         }
         return identity.map(caller -> {
             boolean allowed = caller.hasRole(AuthMechanism.ROLE_ADMIN)
@@ -60,6 +63,11 @@ public class AccessPolicy implements HttpSecurityPolicy {
             boolean cookie = caller.getAttribute(AuthMechanism.USER_ID) != null;
             return allowed && (read || !cookie || sameOrigin(context)) ? CheckResult.PERMIT : CheckResult.DENY;
         });
+    }
+
+    /** The static site may sign users out, nothing else. */
+    private boolean fromSite(RoutingContext context) {
+        return config.siteOrigin().equalsIgnoreCase(context.request().getHeader("Origin"));
     }
 
     /** CSRF protection for state-changing requests; browsers always send Origin with them. */
