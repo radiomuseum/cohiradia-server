@@ -176,21 +176,6 @@ public interface Messages {
     String reject();
 
     @Message
-    String noOpenRequests();
-
-    @Message
-    String role();
-
-    @Message
-    String status();
-
-    @Message
-    String approvedBy();
-
-    @Message
-    String active();
-
-    @Message
     String blocked();
 
     @Message
@@ -216,12 +201,6 @@ public interface Messages {
 
     @Message
     String decision();
-
-    @Message
-    String approvedBySmall();
-
-    @Message
-    String rejectedBySmall();
 
     @Message
     String errorLastAdmin();
@@ -380,16 +359,10 @@ public interface Messages {
     String person();
 
     @Message
-    String roleUser();
-
-    @Message
     String searchUsers();
 
     @Message
     String noUserMatch();
-
-    @Message
-    String noDecidedRequests();
 
     @Message
     String createUserHint();
@@ -429,4 +402,49 @@ public interface Messages {
 
     @Message
     String doneNoAdmin();
+
+    @Message
+    String you();
+
+    @Message
+    String edit();
+
+    @Message
+    String save();
+
+    @Message
+    String actionsFor(String name);
+
+    @Message
+    String lastSignIn();
+
+    @Message
+    String neverSignedIn();
+
+    @Message
+    String accessSince();
+
+    @Message
+    String bySetup();
+
+    @Message
+    String byScript();
+
+    @Message
+    String byPerson(String name);
+
+    @Message
+    String approved();
+
+    @Message
+    String rejected();
+
+    @Message
+    String mailLanguageHint();
+
+    @Message
+    String doneEdited();
+
+    @Message
+    String storedData();
 }

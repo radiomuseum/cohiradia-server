@@ -19,6 +19,7 @@
         {#if errors.reason}<p id="reason-error" class="field-error">{msg:reasonInvalid(maxReason)}</p>{/if}
         <p class="field-help"><span id="reason-help">{msg:reasonHelp}</span><span data-count="reason"></span></p>
         <button class="btn btn-block" data-busy="{msg:sending}">{msg:requestAccess}</button>
+        <p class="field-help mt-3 !mb-0">{msg:storedData}</p>
     </form>
     <div class="form-alternative">
         <span>{msg:haveAccess}</span>

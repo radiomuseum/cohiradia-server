@@ -97,7 +97,7 @@ class LanguageTest {
     @Test
     void mailsFollowTheLanguageOfTheApplicantAndTheAdmin() {
         var email = UUID.randomUUID() + "@example.org";
-        repository.setLanguage(1, Language.EN);
+        repository.signedIn(1, Language.EN);
         form().header("Accept-Language", "de").formParam("name", "Eva").formParam("email", email)
                 .formParam("reason", "Archiv").post("/view/access").then().body(containsString("Postfach"));
         var mail = mailbox.getMailsSentTo(email).get(0);

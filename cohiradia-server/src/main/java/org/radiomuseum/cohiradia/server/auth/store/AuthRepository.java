@@ -51,6 +51,9 @@ public class AuthRepository {
     public static class LastAdminException extends RuntimeException {
     }
 
+    /** Stands in for the person who created a user: the configuration, see rmorg.auth.initial-admin. */
+    public static final String CREATED_BY_SETUP = "initial-admin";
+
     @Inject
     ApplicationConfiguration config;
 
@@ -90,9 +93,21 @@ public class AuthRepository {
                   hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, subject INTEGER NOT NULL,
                   next TEXT, expires_at INTEGER NOT NULL)""");
         update("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        addLastSignIn();
         query("SELECT * FROM users", AuthRepository::toUser).forEach(user -> users.put(user.id(), user));
         ensureInitialAdmin();
         purge();
+    }
+
+    /** Databases created before this column existed: their users may have signed in, so it is unknown. */
+    private void addLastSignIn() {
+        if (query("SELECT 1 FROM pragma_table_info('users') WHERE name = 'last_sign_in'", row -> 1).isEmpty()) {
+            boolean existingUsers = !query("SELECT 1 FROM users LIMIT 1", row -> 1).isEmpty();
+            update("ALTER TABLE users ADD COLUMN last_sign_in TEXT");
+            if (existingUsers) {
+                update("UPDATE users SET last_sign_in = ''");
+            }
+        }
     }
 
     @PreDestroy
@@ -109,7 +124,7 @@ public class AuthRepository {
             Log.warn("No active admin exists. Set rmorg.auth.initial-admin to create one.");
             return;
         }
-        saveUser(email, email, true, Language.DE, "initial-admin");
+        saveUser(email, email, true, Language.DE, CREATED_BY_SETUP);
         Log.info("Created the initial admin from rmorg.auth.initial-admin.");
     }
 
@@ -148,34 +163,40 @@ public class AuthRepository {
                 ON CONFLICT (email) DO UPDATE SET active = 1, admin = max(admin, excluded.admin),
                   language = excluded.language""",
                 normalize(email), name, admin ? 1 : 0, language.code(), Instant.now().toString(), by);
-        var user = query("SELECT * FROM users WHERE email = ?", AuthRepository::toUser, normalize(email)).get(0);
-        users.put(user.id(), user);
-        return user;
+        return query("SELECT id FROM users WHERE email = ?", row -> reload(row.getLong(1)), normalize(email)).get(0);
     }
 
-    /** Changes the flags of a user; null keeps the current value. */
-    public synchronized Optional<User> changeUser(long id, Boolean active, Boolean admin) {
+    /** What an admin can change about a user; null keeps the current value. */
+    public record UserChange(Boolean active, Boolean admin, String name, Language language) {
+    }
+
+    public synchronized Optional<User> changeUser(long id, UserChange change) {
         var user = users.get(id);
         if (user == null) {
             return Optional.empty();
         }
-        var changed = new User(id, user.email(), user.name(), admin == null ? user.admin() : admin,
-                active == null ? user.active() : active, user.language(), user.createdAt(), user.createdBy());
-        boolean losesAdmin = user.active() && user.admin() && !(changed.active() && changed.admin());
+        boolean active = change.active() == null ? user.active() : change.active();
+        boolean admin = change.admin() == null ? user.admin() : change.admin();
+        boolean losesAdmin = user.active() && user.admin() && !(active && admin);
         if (losesAdmin && activeAdmins().size() == 1) {
             throw new LastAdminException();
         }
-        update("UPDATE users SET active = ?, admin = ? WHERE id = ?",
-                changed.active() ? 1 : 0, changed.admin() ? 1 : 0, id);
-        users.put(id, changed);
-        return Optional.of(changed);
+        update("UPDATE users SET active = ?, admin = ?, name = ?, language = ? WHERE id = ?",
+                active ? 1 : 0, admin ? 1 : 0, change.name() == null ? user.name() : change.name(),
+                (change.language() == null ? user.language() : change.language()).code(), id);
+        return Optional.of(reload(id));
     }
 
-    /** Mails to the user follow the language of their last sign-in. */
-    public synchronized void setLanguage(long id, Language language) {
-        update("UPDATE users SET language = ? WHERE id = ?", language.code(), id);
-        users.computeIfPresent(id, (key, user) -> new User(id, user.email(), user.name(), user.admin(),
-                user.active(), language, user.createdAt(), user.createdBy()));
+    /** Remembers the time, and the language for mails to the user. */
+    public synchronized void signedIn(long id, Language language) {
+        update("UPDATE users SET last_sign_in = ?, language = ? WHERE id = ?", Instant.now().toString(), language.code(), id);
+        reload(id);
+    }
+
+    private User reload(long id) {
+        var user = query("SELECT * FROM users WHERE id = ?", AuthRepository::toUser, id).get(0);
+        users.put(id, user);
+        return user;
     }
 
     // ---------- Access requests ----------
@@ -216,6 +237,12 @@ public class AuthRepository {
             request.ifPresent(r -> saveUser(r.email(), r.name(), false, r.language(), by));
         }
         return request;
+    }
+
+    /** Requests waiting for a decision. */
+    public synchronized int pendingRequests() {
+        return query("SELECT count(*) FROM access_requests WHERE status = ?", row -> row.getInt(1),
+                Status.PENDING.name()).get(0);
     }
 
     /** All confirmed requests, newest first. */
@@ -308,7 +335,7 @@ public class AuthRepository {
     private static User toUser(ResultSet row) throws SQLException {
         return new User(row.getLong("id"), row.getString("email"), row.getString("name"),
                 row.getInt("admin") == 1, row.getInt("active") == 1, language(row),
-                row.getString("created_at"), row.getString("created_by"));
+                row.getString("created_at"), row.getString("created_by"), row.getString("last_sign_in"));
     }
 
     private static AccessRequest toRequest(ResultSet row) throws SQLException {

@@ -59,7 +59,7 @@ public class SessionService {
      * survives closing the browser, otherwise the cookie is dropped with it.
      */
     public Response signIn(User user, SignInMethod method, String next, boolean remember) {
-        repository.setLanguage(user.id(), language.current());
+        repository.signedIn(user.id(), language.current());
         var lifetime = lifetime(method, remember);
         var cookie = cookie(signatures.session(user.id(), method, lifetime),
                 remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);

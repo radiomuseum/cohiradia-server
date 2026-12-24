@@ -27,6 +27,11 @@ public class Viewer {
         return identity.hasRole(AuthMechanism.ROLE_ADMIN);
     }
 
+    /** Shown next to the menu entry, so that admins notice open requests on every page. */
+    public int getPendingRequests() {
+        return isAdmin() ? repository.pendingRequests() : 0;
+    }
+
     public String getName() {
         Long id = identity.getAttribute(AuthMechanism.USER_ID);
         return id == null ? "" : repository.findUser(id).map(User::name).orElse("");

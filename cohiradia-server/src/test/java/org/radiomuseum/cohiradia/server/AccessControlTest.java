@@ -431,6 +431,51 @@ class AccessControlTest {
         as(id).get("/api/stats/overview").then().statusCode(403);
     }
 
+    @Test
+    void ownAccountCannotBeBlockedEvenWithAnotherAdmin() {
+        long id = newUser();
+        changeUser(id, "{\"admin\":true}").then().statusCode(200);
+        changeUser(1, "{\"active\":false}").then().statusCode(409).body(containsString("own account"));
+        changeUser(1, "{\"admin\":false}").then().statusCode(409).body(containsString("own account"));
+        changeUser(id, "{\"admin\":false}").then().statusCode(200);
+        as(1).get("/view/admin/users").then().body(containsString("data-user=\"" + id + "\""))
+                .body(containsString("during setup")).body(not(containsString("initial-admin")));
+    }
+
+    @Test
+    void nameAndMailLanguageCanBeChanged() {
+        long id = newUser();
+        changeUser(id, "{\"name\":\" Eva <b> \",\"language\":\"de\"}").then().statusCode(200);
+        var user = repository.findUser(id).orElseThrow();
+        assertThat(user.name()).isEqualTo("Eva <b>");
+        assertThat(user.language()).isEqualTo(Language.DE);
+        assertThat(user.active()).isTrue();
+        changeUser(id, "{\"name\":\" \"}").then().statusCode(400);
+        changeUser(id, "{\"name\":\"" + "x".repeat(101) + "\"}").then().statusCode(400);
+    }
+
+    @Test
+    void signInIsRemembered() {
+        long id = newUser();
+        assertThat(repository.findUser(id).orElseThrow().lastSignIn()).isNull();
+        var email = repository.findUser(id).orElseThrow().email();
+        form().formParam("email", email).post("/view/login");
+        assertThat(repository.findUser(id).orElseThrow().lastSignIn()).isNull();
+        form().redirects().follow(false).formParam("token", mailedToken(email)).post("/view/login/confirm");
+        assertThat(java.time.Instant.parse(repository.findUser(id).orElseThrow().lastSignIn()))
+                .isAfter(java.time.Instant.now().minusSeconds(60));
+    }
+
+    @Test
+    void menuShowsAdminsTheNumberOfOpenRequests() {
+        var email = randomEmail();
+        requestAccess(email, "Eve", "why");
+        form().formParam("token", mailedToken(email)).post("/view/access/confirm");
+        as(1).get("/view/recordings/").then().body(containsString("badge-count"));
+        as(newUser()).get("/view/recordings/").then().body(not(containsString("badge-count")));
+        decide(email, false);
+    }
+
     // ---------- Helpers ----------
 
     private static RequestSpecification as(long userId) {

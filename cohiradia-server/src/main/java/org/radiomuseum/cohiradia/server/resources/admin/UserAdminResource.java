@@ -14,8 +14,10 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.accessrequest.AccessService;
+import org.radiomuseum.cohiradia.server.auth.security.AuthMechanism;
 import org.radiomuseum.cohiradia.server.auth.store.AccessRequest;
 import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.UserChange;
 import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
@@ -28,10 +30,6 @@ import java.util.List;
 public class UserAdminResource {
 
     public record NewUser(String email, String name, boolean admin, Language language) {
-    }
-
-    /** Absent fields stay unchanged. */
-    public record UserChange(Boolean active, Boolean admin) {
     }
 
     public record Decision(boolean approve, String comment) {
@@ -64,14 +62,24 @@ public class UserAdminResource {
                 user.language() == null ? Language.EN : user.language(), caller());
     }
 
+    /** Absent fields stay unchanged. Nobody can block or demote themselves. */
     @PATCH
     @Path("/users/{id}")
     public Response changeUser(@PathParam("id") long id, UserChange change) {
         if (change == null) {
             throw new BadRequestException("missing body");
         }
+        var name = change.name() == null ? null : change.name().trim();
+        if (name != null && (name.isEmpty() || name.length() > 100)) {
+            throw new BadRequestException("invalid name");
+        }
+        Long callerId = identity.getAttribute(AuthMechanism.USER_ID);
+        if (callerId != null && callerId == id
+                && (Boolean.FALSE.equals(change.active()) || Boolean.FALSE.equals(change.admin()))) {
+            return Response.status(Response.Status.CONFLICT).entity("{\"error\":\"own account\"}").build();
+        }
         try {
-            return Response.ok(repository.changeUser(id, change.active(), change.admin())
+            return Response.ok(repository.changeUser(id, new UserChange(change.active(), change.admin(), name, change.language()))
                     .orElseThrow(NotFoundException::new)).build();
         } catch (AuthRepository.LastAdminException e) {
             return Response.status(Response.Status.CONFLICT).entity("{\"error\":\"last active admin\"}").build();
