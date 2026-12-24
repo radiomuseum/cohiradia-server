@@ -8,11 +8,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
+import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
-
-import java.io.File;
-import java.util.ArrayList;
-import java.util.Objects;
+import org.radiomuseum.cohiradia.server.resources.files.AttachmentResource;
 
 /**
  * Public read-only metadata API. The operational endpoints (git pull, cache reload, imports,
@@ -24,6 +22,9 @@ public class MetaDataResource {
 
     @Inject
     MetadataCache cache;
+
+    @Inject
+    ApplicationConfiguration config;
 
     @GET
     public Response getMetaDataList() {
@@ -55,6 +56,7 @@ public class MetaDataResource {
         return Response.ok(cache.getAll().count()).build();
     }
 
+    /** Names and links only; the files need a sign-in. */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/{id}/attachments")
@@ -64,18 +66,13 @@ public class MetaDataResource {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
 
-        var attachmentDir = new File(new File(descriptor.basePath()), "attachments");
-        var result = new ArrayList<>();
-        if (attachmentDir.exists()) {
-            for (File file : Objects.requireNonNull(attachmentDir.listFiles())) {
-                var parent = file.getParentFile().getParentFile().getName();
-                result.add(AttachmentDto.builder()
+        var baseUrl = config.publicBaseUrl().replaceAll("/+$", "");
+        var result = AttachmentResource.list(descriptor).stream()
+                .map(file -> AttachmentDto.builder()
                         .name(file.getName())
-                        .url(String.format("https://cohiradia.radiomuseum.org/download/data/%s/attachments/%s", parent, file.getName()))
-                        .build());
-            }
-        }
-
+                        .url(baseUrl + AttachmentResource.path(id, file.getName()))
+                        .build())
+                .toList();
         return Response.ok(result).build();
     }
 

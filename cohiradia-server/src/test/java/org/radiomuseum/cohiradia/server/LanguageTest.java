@@ -29,7 +29,7 @@ import static org.hamcrest.Matchers.not;
 @QuarkusTestResource(TestDataResource.class)
 class LanguageTest {
 
-    private static final String ORIGIN = "https://cohiradia.radiomuseum.org";
+    private static final String ORIGIN = "https://archive.cohiradia.org";
 
     @Inject
     MockMailbox mailbox;

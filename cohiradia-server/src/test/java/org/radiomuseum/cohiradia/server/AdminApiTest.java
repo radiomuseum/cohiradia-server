@@ -45,7 +45,7 @@ class AdminApiTest {
 
     private static io.restassured.specification.RequestSpecification asAdmin() {
         return given().cookie(SignedIn.COOKIE, SignedIn.session(1))
-                .header("Origin", "https://cohiradia.radiomuseum.org");
+                .header("Origin", "https://archive.cohiradia.org");
     }
 
     @Test

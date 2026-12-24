@@ -33,7 +33,7 @@ public class ApplicationConfiguration {
 
     /** Public base URL of this server, used wherever absolute URLs are generated (e.g. metalinks). */
     @Inject
-    @ConfigProperty(name = "rmorg.public.base-url", defaultValue = "https://cohiradia.radiomuseum.org")
+    @ConfigProperty(name = "rmorg.public.base-url", defaultValue = "https://archive.cohiradia.org")
     String publicBaseUrl;
 
     /**

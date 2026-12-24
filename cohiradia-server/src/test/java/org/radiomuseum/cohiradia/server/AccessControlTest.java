@@ -34,7 +34,7 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
 @QuarkusTestResource(TestDataResource.class)
 class AccessControlTest {
 
-    private static final String ORIGIN = "https://cohiradia.radiomuseum.org";
+    private static final String ORIGIN = "https://archive.cohiradia.org";
     private static final String SITE = "https://www.cohiradia.org";
     private static final String WAV = "/files/wav/" + RECORDING_ID;
 

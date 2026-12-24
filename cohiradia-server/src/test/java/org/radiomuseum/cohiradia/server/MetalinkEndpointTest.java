@@ -54,7 +54,7 @@ class MetalinkEndpointTest {
             assertThat(((Element) file.getElementsByTagName("hash").item(0)).getAttribute("type"))
                     .isEqualTo("sha-256");
             assertThat(file.getElementsByTagName("url").item(0).getTextContent())
-                    .startsWith("https://cohiradia.radiomuseum.org/files/wav/" + RECORDING_ID + "?part=" + i + "&u=1&exp=")
+                    .startsWith("https://archive.cohiradia.org/files/wav/" + RECORDING_ID + "?part=" + i + "&u=1&exp=")
                     .contains("&sig=");
         }
     }
