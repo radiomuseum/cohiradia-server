@@ -53,7 +53,7 @@ public interface Messages {
     String requestNewLink();
 
     @Message
-    String accessSentText();
+    String accessSentText(long validHours);
 
     @Message
     String accessSubmitted();
@@ -105,9 +105,6 @@ public interface Messages {
 
     @Message
     String reasonLabel();
-
-    @Message
-    String alreadyAccess();
 
     @Message
     String recording();
@@ -173,12 +170,6 @@ public interface Messages {
     String openRequests();
 
     @Message
-    String confirmedSubmitted();
-
-    @Message
-    String commentLabel();
-
-    @Message
     String approve();
 
     @Message
@@ -225,9 +216,6 @@ public interface Messages {
 
     @Message
     String decision();
-
-    @Message
-    String comment();
 
     @Message
     String approvedBySmall();
@@ -330,4 +318,115 @@ public interface Messages {
 
     @Message
     String imprint();
+
+    @Message
+    String stepsLabel();
+
+    @Message
+    String stepRequest();
+
+    @Message
+    String stepConfirm();
+
+    @Message
+    String stepReview();
+
+    @Message
+    String checkInput();
+
+    @Message
+    String emailHelp();
+
+    @Message
+    String reasonHelp();
+
+    @Message
+    String haveAccess();
+
+    @Message
+    String mailHint();
+
+    @Message
+    String correctAddress();
+
+    @Message
+    String accessConfirmText();
+
+    @Message
+    String loginConfirmText();
+
+    @Message
+    String keepSignedInHint();
+
+    @Message
+    String sending();
+
+    @Message
+    String pleaseWait();
+
+    @Message
+    String submittedOn();
+
+    @Message
+    String rejectReason();
+
+    @Message
+    String sendRejection();
+
+    @Message
+    String cancel();
+
+    @Message
+    String person();
+
+    @Message
+    String roleUser();
+
+    @Message
+    String searchUsers();
+
+    @Message
+    String noUserMatch();
+
+    @Message
+    String noDecidedRequests();
+
+    @Message
+    String createUserHint();
+
+    @Message
+    String adminHint();
+
+    @Message
+    String mailLanguage();
+
+    @Message
+    String askBlock();
+
+    @Message
+    String askMakeAdmin();
+
+    @Message
+    String askRevokeAdmin();
+
+    @Message
+    String doneApproved();
+
+    @Message
+    String doneRejected();
+
+    @Message
+    String doneCreated();
+
+    @Message
+    String doneBlocked();
+
+    @Message
+    String doneUnblocked();
+
+    @Message
+    String doneAdmin();
+
+    @Message
+    String doneNoAdmin();
 }

@@ -1,0 +1,6 @@
+{! Progress of an access request; current: 1 to 3. !}
+<ol class="steps" aria-label="{msg:stepsLabel}">
+    <li class="{#if current == 1}current{#else}done{/if}"{#if current == 1} aria-current="step"{/if}>{msg:stepRequest}</li>
+    <li class="{#if current == 2}current{#else if current == 3}done{/if}"{#if current == 2} aria-current="step"{/if}>{msg:stepConfirm}</li>
+    <li class="{#if current == 3}current{/if}"{#if current == 3} aria-current="step"{/if}>{msg:stepReview}</li>
+</ol>

@@ -2,10 +2,12 @@
 {#title}{msg:accessConfirm} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
+    {#steps current=2 /}
     <h1>{msg:accessConfirm}</h1>
+    <p>{msg:accessConfirmText}</p>
     <form method="post" action="/view/access/confirm">
         <input type="hidden" name="token" value="{token}">
-        <button class="btn">{msg:submitRequest}</button>
+        <button class="btn btn-block" data-busy="{msg:sending}">{msg:submitRequest}</button>
     </form>
 </section>
 {/body}

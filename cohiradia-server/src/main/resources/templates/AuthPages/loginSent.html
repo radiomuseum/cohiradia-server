@@ -2,9 +2,15 @@
 {#title}{msg:checkMailbox} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
+    {#stateIcon kind="mail" /}
     <h1>{msg:checkMailbox}</h1>
+    <p class="address">{email}</p>
     <p>{msg:loginSentText(validMinutes)}</p>
-    <p><a href="/view/access">{msg:noAccessYet}</a></p>
+    <p class="text-muted">{msg:mailHint}</p>
+    <div class="form-alternative">
+        <a class="btn btn-secondary" href="{loginLink}">{msg:correctAddress}</a>
+        <a href="/view/access">{msg:requestAccess}</a>
+    </div>
 </section>
 {/body}
 {/include}

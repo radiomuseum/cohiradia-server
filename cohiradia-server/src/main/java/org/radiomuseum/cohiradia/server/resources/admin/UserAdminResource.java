@@ -56,7 +56,7 @@ public class UserAdminResource {
     @POST
     @Path("/users")
     public User createUser(NewUser user) {
-        if (user == null || !AccessService.isValidEmail(user.email())) {
+        if (user == null || !AuthRepository.isValidEmail(user.email())) {
             throw new BadRequestException("invalid email");
         }
         var name = user.name() == null || user.name().isBlank() ? user.email().trim() : user.name().trim();

@@ -2,9 +2,11 @@
 {#title}{msg:accessSubmitted} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
+    {#steps current=3 /}
+    {#stateIcon kind="done" /}
     <h1>{msg:accessSubmitted}</h1>
     <p>{msg:accessSubmittedText}</p>
-    <p><a href="https://www.cohiradia.org">{msg:backToSite}</a></p>
+    <a class="btn btn-secondary btn-block" href="{inject:language.siteLink}">{msg:backToSite}</a>
 </section>
 {/body}
 {/include}

@@ -235,11 +235,14 @@ class AccessControlTest {
     @Test
     void loginDoesNotRevealUnknownAddresses() {
         long id = newUser();
-        var known = form().formParam("email", repository.findUser(id).orElseThrow().email()).post("/view/login");
+        var email = repository.findUser(id).orElseThrow().email();
+        var known = form().formParam("email", email).post("/view/login");
         mailbox.clear();
         var unknown = form().formParam("email", "nobody@example.org").post("/view/login");
         assertThat(unknown.statusCode()).isEqualTo(known.statusCode());
-        assertThat(unknown.asString()).isEqualTo(known.asString());
+        // The page repeats the address that was entered, nothing else may differ.
+        assertThat(unknown.asString()).contains("nobody@example.org")
+                .isEqualTo(known.asString().replace(email, "nobody@example.org"));
         assertThat(mailbox.getTotalMessagesSent()).isZero();
     }
 
@@ -395,7 +398,26 @@ class AccessControlTest {
         form().formParam("name", "A").formParam("email", "x").post("/view/access").then().body(containsString("valid e-mail"));
         form().formParam("name", "A").formParam("email", "a@example.org").post("/view/access").then()
                 .body(containsString("at most 2000 characters")).body(containsString("value=\"a@example.org\""));
-        given().get("/view/access").then().body(not(containsString("form-error")));
+        given().get("/view/access").then().body(not(containsString("field-error")));
+        form().post("/view/access").then().statusCode(400).body(containsString("enter your name"))
+                .body(containsString("valid e-mail")).body(containsString("at most 2000 characters"));
+        form().formParam("email", "x\"y").formParam("next", WAV).post("/view/login").then().statusCode(400)
+                .body(containsString("valid e-mail")).body(containsString("value=\"" + WAV + "\""))
+                .body(containsString("value=\"x&quot;y\""));
+    }
+
+    @Test
+    void mistypedAddressCanBeCorrected() {
+        var request = form().formParam("name", "A <b>").formParam("email", "typo@example.org").formParam("reason", "\"why\"");
+        request.post("/view/access").then().statusCode(200).body(containsString("value=\"A &lt;b&gt;\""))
+                .body(containsString("value=\"typo@example.org\"")).body(containsString("value=\"&quot;why&quot;\""));
+        mailbox.clear();
+        form().formParam("name", "A").formParam("email", "typo@example.org").formParam("reason", "why").formParam("edit", "true")
+                .post("/view/access").then().statusCode(200).body(containsString("value=\"typo@example.org\""))
+                .body(containsString(">why</textarea>"));
+        assertThat(mailbox.getTotalMessagesSent()).isZero();
+        form().formParam("email", "typo@example.org").formParam("next", "/view/recordings/100").post("/view/login").then()
+                .body(containsString("href=\"/view/login?next=%2Fview%2Frecordings%2F100\""));
     }
 
     @Test

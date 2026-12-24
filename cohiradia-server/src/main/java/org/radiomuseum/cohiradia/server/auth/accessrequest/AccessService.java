@@ -13,15 +13,12 @@ import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Duration;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /** Who gets an account: access requests, the decisions on them and accounts created by admins. */
 @ApplicationScoped
 public class AccessService {
 
-    private static final Duration VERIFY_VALIDITY = Duration.ofHours(24);
-
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\",;:\\\\]+@[^\\s@<>\",;:\\\\]+\\.[^\\s@<>\",;:\\\\]+");
+    static final Duration VERIFY_VALIDITY = Duration.ofHours(24);
 
     @Inject
     AuthRepository repository;
@@ -34,11 +31,6 @@ public class AccessService {
 
     @Inject
     RateLimiter limiter;
-
-    public static boolean isValidEmail(String email) {
-        var normalized = AuthRepository.normalize(email);
-        return normalized.length() <= 254 && EMAIL.matcher(normalized).matches();
-    }
 
     /**
      * Stores the request and mails a confirmation link. Active users are told by mail that they

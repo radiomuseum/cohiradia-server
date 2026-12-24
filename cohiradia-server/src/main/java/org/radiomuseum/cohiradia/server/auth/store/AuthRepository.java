@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * SQLite persistence for users, access requests, one-time tokens and the generated signing key.
@@ -34,6 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Startup
 @ApplicationScoped
 public class AuthRepository {
+
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\",;:\\\\]+@[^\\s@<>\",;:\\\\]+\\.[^\\s@<>\",;:\\\\]+");
 
     static final Duration KEEP_REJECTED = Duration.ofDays(90);
     static final Duration KEEP_UNVERIFIED = Duration.ofDays(7);
@@ -115,6 +118,11 @@ public class AuthRepository {
     }
 
     // ---------- Users ----------
+
+    public static boolean isValidEmail(String email) {
+        var normalized = normalize(email);
+        return normalized.length() <= 254 && EMAIL.matcher(normalized).matches();
+    }
 
     public Optional<User> findUser(long id) {
         return Optional.ofNullable(users.get(id));

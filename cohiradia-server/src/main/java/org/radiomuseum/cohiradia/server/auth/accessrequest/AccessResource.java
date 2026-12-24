@@ -16,6 +16,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
 import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
+import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 /** The public form to request access, and the page its confirmation mail links to. */
@@ -24,8 +25,15 @@ import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
 public class AccessResource {
 
-    /** The first form field that needs correction; the template holds the messages. */
-    enum Invalid { NAME, EMAIL, REASON }
+    /** The form fields that need correction; the template holds the messages. */
+    record Errors(boolean name, boolean email, boolean reason) {
+
+        static final Errors NONE = new Errors(false, false, false);
+
+        public boolean any() {
+            return name || email || reason;
+        }
+    }
 
     static final int MAX_NAME = 100;
     static final int MAX_REASON = 2000;
@@ -33,9 +41,9 @@ public class AccessResource {
     /** Mail links open the confirm page: only its button redeems the token, so mail scanners cannot use it up. */
     @CheckedTemplate(basePath = "AuthPages")
     static class Templates {
-        static native TemplateInstance access(Invalid error, String name, String email, String reason,
+        static native TemplateInstance access(Errors errors, String name, String email, String reason,
                                               int maxName, int maxReason);
-        static native TemplateInstance accessSent();
+        static native TemplateInstance accessSent(String name, String email, String reason, long validHours);
         static native TemplateInstance accessConfirm(String token);
         static native TemplateInstance accessSubmitted();
         static native TemplateInstance accessInvalid();
@@ -55,27 +63,33 @@ public class AccessResource {
 
     @GET
     public Response form() {
-        return form(200, null, "", "", "");
+        return form(200, Errors.NONE, "", "", "");
     }
 
+    /** With {@code edit} the form is shown again with its values, to correct a mistyped address. */
     @POST
     public Response request(@FormParam("name") String name, @FormParam("email") String email,
-                            @FormParam("reason") String reason, @Context HttpServerRequest request) {
+                            @FormParam("reason") String reason, @FormParam("edit") boolean edit,
+                            @Context HttpServerRequest request) {
+        // One line only: the name appears in the mail to the admins.
+        var cleanName = name == null ? "" : name.replaceAll("\\s+", " ").trim();
+        var cleanEmail = email == null ? "" : email.trim();
+        var cleanReason = reason == null ? "" : reason.trim();
+        if (edit) {
+            return form(200, Errors.NONE, cleanName, cleanEmail, cleanReason);
+        }
+        var errors = new Errors(cleanName.isEmpty() || cleanName.length() > MAX_NAME,
+                !AuthRepository.isValidEmail(cleanEmail),
+                cleanReason.isEmpty() || cleanReason.length() > MAX_REASON);
+        if (errors.any()) {
+            return form(400, errors, cleanName, cleanEmail, cleanReason);
+        }
         if (!limiter.allowClient(request)) {
             return pages.page(429, AuthPages.Templates.tooManyRequests());
         }
-        // One line only: the name appears in the mail to the admins.
-        var cleanName = name == null ? "" : name.replaceAll("\\s+", " ").trim();
-        var cleanReason = reason == null ? "" : reason.trim();
-        var error = cleanName.isEmpty() || cleanName.length() > MAX_NAME ? Invalid.NAME
-                : !AccessService.isValidEmail(email) ? Invalid.EMAIL
-                : cleanReason.isEmpty() || cleanReason.length() > MAX_REASON
-                ? Invalid.REASON : null;
-        if (error != null) {
-            return form(400, error, cleanName, email == null ? "" : email, cleanReason);
-        }
-        access.request(email, cleanName, cleanReason, language.current());
-        return pages.page(200, Templates.accessSent());
+        access.request(cleanEmail, cleanName, cleanReason, language.current());
+        return pages.page(200, Templates.accessSent(cleanName, cleanEmail, cleanReason,
+                AccessService.VERIFY_VALIDITY.toHours()));
     }
 
     @GET
@@ -92,7 +106,7 @@ public class AccessResource {
                 : pages.page(400, Templates.accessInvalid());
     }
 
-    private Response form(int status, Invalid error, String name, String email, String reason) {
-        return pages.page(status, Templates.access(error, name, email, reason, MAX_NAME, MAX_REASON));
+    private Response form(int status, Errors errors, String name, String email, String reason) {
+        return pages.page(status, Templates.access(errors, name, email, reason, MAX_NAME, MAX_REASON));
     }
 }

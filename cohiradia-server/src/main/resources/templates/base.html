@@ -40,12 +40,34 @@
     </form>
 </nav>
 {/if}
-<main class="container">
+<main class="page">
     {#insert body}{/}
 </main>
 <footer class="site-footer">
     Cohiradia | <a href="https://www.radiomuseum.org">Radiomuseum.org</a> |
     <a href="https://www.radiomuseum.org/dsp_imprint.cfm?language_id=1">{msg:imprint}</a>
 </footer>
+<script>
+    // Forms work without this: it only prevents double submits and counts characters.
+    document.addEventListener('submit', function (event) {
+        const button = event.target.querySelector('button[data-busy]');
+        if (!button || event.defaultPrevented) return;
+        button.dataset.label = button.textContent;
+        button.textContent = button.dataset.busy;
+        button.disabled = true;
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('button[data-label]').forEach(function (button) {
+            button.textContent = button.dataset.label;
+            button.disabled = false;
+        });
+    });
+    document.querySelectorAll('[data-count]').forEach(function (counter) {
+        const field = document.getElementById(counter.dataset.count);
+        const update = function () { counter.textContent = field.value.length + ' / ' + field.maxLength; };
+        field.addEventListener('input', update);
+        update();
+    });
+</script>
 </body>
 </html>

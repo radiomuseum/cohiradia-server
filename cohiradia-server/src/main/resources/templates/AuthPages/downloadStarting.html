@@ -3,9 +3,11 @@
 {#body}
 <meta http-equiv="refresh" content="0; url={link}">
 <section class="card form-card">
+    {#stateIcon kind="done" /}
     <h1>{msg:signedIn}</h1>
     <p>{msg:downloadStarts}</p>
-    <p><a href="{link}">{msg:downloadAgain}</a></p>
+    <a class="btn btn-secondary btn-block" href="{link}">{msg:downloadAgain}</a>
+    <p><a href="/view/recordings/">{msg:allRecordings}</a></p>
 </section>
 {/body}
 {/include}

@@ -3,10 +3,12 @@
 {#body}
 <section class="card form-card">
     <h1>{msg:signIn}</h1>
+    <p class="text-muted">{msg:loginConfirmText}</p>
     <form method="post" action="/view/login/confirm">
         <input type="hidden" name="token" value="{token}">
-        <label class="my-4 block"><input type="checkbox" name="remember" value="true"> {msg:keepSignedIn(rememberDays)}</label>
-        <button class="btn">{msg:signIn}</button>
+        <label class="choice"><input type="checkbox" name="remember" value="true">
+            <span>{msg:keepSignedIn(rememberDays)}<small>{msg:keepSignedInHint}</small></span></label>
+        <button class="btn btn-block" data-busy="{msg:pleaseWait}">{msg:signIn}</button>
     </form>
 </section>
 {/body}

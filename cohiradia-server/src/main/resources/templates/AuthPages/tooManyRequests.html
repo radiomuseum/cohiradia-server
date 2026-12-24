@@ -2,9 +2,10 @@
 {#title}{msg:tooManyRequests} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
+    {#stateIcon kind="problem" /}
     <h1>{msg:tooManyRequests}</h1>
     <p>{msg:tryAgainLater}</p>
-    <p><a href="/view/login">{msg:backToSignIn}</a></p>
+    <a class="btn btn-secondary btn-block" href="/view/login">{msg:backToSignIn}</a>
 </section>
 {/body}
 {/include}

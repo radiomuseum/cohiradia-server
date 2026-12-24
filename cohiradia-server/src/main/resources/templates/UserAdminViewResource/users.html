@@ -2,125 +2,229 @@
 {#title}{msg:users} | Cohiradia{/title}
 {#body}
 <header>
-    <div>
-        <h1>{msg:users}</h1>
-    </div>
+    <h1>{msg:users}</h1>
+    <button class="btn" id="open-create">{msg:createUser}</button>
 </header>
-<p id="error" class="form-error" role="alert" hidden></p>
+<p id="done" class="notice notice-ok" role="status" hidden></p>
+<p id="error" class="notice notice-error" role="alert" hidden></p>
 
 <h2>{msg:openRequests} <span class="hint">{pending.size()}</span></h2>
 {#for request in pending}
 <section class="card p-5">
     <div class="font-semibold">{request.name}</div>
-    <div class="text-sm text-muted">{request.email}, {msg:confirmedSubmitted} <time>{request.createdAt}</time></div>
-    <p class="my-3 whitespace-pre-line break-words">{request.reason}</p>
-    <label class="text-sm text-muted" for="comment-{request.id}">{msg:commentLabel}</label>
-    <input id="comment-{request.id}" class="field" maxlength="500">
-    <button class="btn" data-decide="{request.id}" data-approve="true">{msg:approve}</button>
-    <button class="btn btn-secondary" data-decide="{request.id}" data-approve="false">{msg:reject}</button>
+    <div class="text-sm text-muted">{request.email} · {msg:submittedOn} <time>{request.createdAt}</time></div>
+    <p class="my-4 whitespace-pre-line break-words">{request.reason}</p>
+    <div class="actions" data-decision>
+        <button class="btn" data-approve="{request.id}" data-name="{request.name}">{msg:approve}</button>
+        <button class="btn btn-secondary" data-open-reject>{msg:reject}</button>
+    </div>
+    <form data-reject="{request.id}" data-name="{request.name}" hidden>
+        <label for="comment-{request.id}">{msg:rejectReason}</label>
+        <textarea id="comment-{request.id}" class="field" rows="3" maxlength="500"></textarea>
+        <div class="actions">
+            <button class="btn btn-danger">{msg:sendRejection}</button>
+            <button type="button" class="btn btn-secondary" data-close-reject>{msg:cancel}</button>
+        </div>
+    </form>
 </section>
 {#else}
 <p class="text-muted">{msg:noOpenRequests}</p>
 {/for}
 
 <h2>{msg:users} <span class="hint">{users.size()}</span></h2>
+<input id="search" class="search !mt-0" type="search" placeholder="{msg:searchUsers}" aria-label="{msg:searchUsers}" autocomplete="off">
 <div class="card overflow-x-auto">
-    <table>
-        <thead><tr><th>{msg:name}</th><th>{msg:email}</th><th>{msg:role}</th><th>{msg:status}</th><th class="hide-sm">{msg:approvedBy}</th><th></th></tr></thead>
-        <tbody>
+    <table class="users">
+        <thead><tr><th>{msg:person}</th><th>{msg:role}</th><th>{msg:status}</th><th class="hide-sm">{msg:approvedBy}</th><th></th></tr></thead>
+        <tbody id="users">
         {#for user in users}
-        <tr>
-            <td>{user.name}</td>
-            <td>{user.email}</td>
-            <td>{#if user.admin}admin{#else}user{/if}</td>
-            <td>{#if user.active}{msg:active}{#else}{msg:blocked}{/if}</td>
-            <td class="hide-sm">{user.createdBy}, <time>{user.createdAt}</time></td>
-            <td class="whitespace-nowrap text-right">
-                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="active" data-value="{#if user.active}false{#else}true{/if}">{#if user.active}{msg:block}{#else}{msg:unblock}{/if}</button>
-                <button class="btn btn-secondary btn-sm" data-user="{user.id}" data-field="admin" data-value="{#if user.admin}false{#else}true{/if}">{#if user.admin}{msg:revokeAdmin}{#else}{msg:makeAdmin}{/if}</button>
+        <tr data-search="{user.name} {user.email}">
+            <td><div class="font-medium">{user.name}</div>{#if user.name != user.email}<div class="text-sm text-muted break-all">{user.email}</div>{/if}</td>
+            <td>{#if user.admin}<span class="badge badge-admin">Admin</span>{#else}<span class="badge">{msg:roleUser}</span>{/if}</td>
+            <td>{#if user.active}<span class="badge badge-ok">{msg:active}</span>{#else}<span class="badge badge-danger">{msg:blocked}</span>{/if}</td>
+            <td class="hide-sm text-sm text-muted">{user.createdBy}<br><time>{user.createdAt}</time></td>
+            <td>
+                <div class="actions justify-end" data-user="{user.id}" data-name="{user.name}">
+                    {#if user.admin}<button class="btn btn-secondary btn-sm" data-change="revokeAdmin">{msg:revokeAdmin}</button>
+                    {#else}<button class="btn btn-secondary btn-sm" data-change="makeAdmin">{msg:makeAdmin}</button>{/if}
+                    {#if user.active}<button class="btn btn-secondary btn-sm" data-change="block">{msg:block}</button>
+                    {#else}<button class="btn btn-secondary btn-sm" data-change="unblock">{msg:unblock}</button>{/if}
+                </div>
             </td>
         </tr>
         {/for}
         </tbody>
     </table>
+    <p id="no-match" class="empty">{msg:noUserMatch}</p>
 </div>
 
-<h2>{msg:createUser}</h2>
-<form id="create" class="card p-5">
-    <label for="new-name">{msg:name}</label>
-    <input id="new-name" class="field" maxlength="100" required>
-    <label for="new-email">{msg:email}</label>
-    <input id="new-email" class="field" type="email" maxlength="254" required>
-    <label for="new-language">{msg:languageLabel}</label>
-    <select id="new-language" class="field"><option value="de">Deutsch</option><option value="en">English</option></select>
-    <label class="my-3 block"><input id="new-admin" type="checkbox"> Admin</label>
-    <button class="btn">{msg:create}</button>
-</form>
+<details class="mt-8">
+    <summary><h2>{msg:decidedRequests} <span class="hint">{decided.size()}</span></h2></summary>
+    {#if decided.isEmpty}
+    <p class="mt-3 text-muted">{msg:noDecidedRequests}</p>
+    {#else}
+    <div class="card mt-3 overflow-x-auto">
+        <table>
+            <thead><tr><th>{msg:person}</th><th>{msg:decision}</th></tr></thead>
+            <tbody>
+            {#for request in decided}
+            <tr>
+                <td><div class="font-medium">{request.name}</div><div class="text-sm text-muted break-all">{request.email}</div></td>
+                <td>{#if request.status.name() == 'APPROVED'}<span class="badge badge-ok">{msg:approvedBySmall} {request.decidedBy}</span>{#else}<span class="badge badge-danger">{msg:rejectedBySmall} {request.decidedBy}</span>{/if}
+                    <span class="text-sm text-muted"><time>{request.decidedAt}</time></span>
+                    {#if request.comment}<p class="mt-1 text-sm">{request.comment}</p>{/if}</td>
+            </tr>
+            {/for}
+            </tbody>
+        </table>
+    </div>
+    {/if}
+</details>
 
-<h2>{msg:decidedRequests}</h2>
-<div class="card overflow-x-auto">
-    <table>
-        <thead><tr><th>{msg:name}</th><th>{msg:email}</th><th>{msg:decision}</th><th>{msg:comment}</th></tr></thead>
-        <tbody>
-        {#for request in decided}
-        <tr>
-            <td>{request.name}</td>
-            <td>{request.email}</td>
-            <td>{#if request.status.name() == 'APPROVED'}{msg:approvedBySmall}{#else}{msg:rejectedBySmall}{/if} {request.decidedBy}, <time>{request.decidedAt}</time></td>
-            <td>{request.comment ?: ''}</td>
-        </tr>
-        {/for}
-        </tbody>
-    </table>
-</div>
+<dialog id="create" aria-labelledby="create-title">
+    <h2 id="create-title">{msg:createUser}</h2>
+    <p class="mb-4 text-muted">{msg:createUserHint}</p>
+    <form>
+        <label for="new-name">{msg:name}</label>
+        <input id="new-name" class="field" maxlength="100" required>
+        <label for="new-email">{msg:email}</label>
+        <input id="new-email" class="field" type="email" maxlength="254" required>
+        <label for="new-language">{msg:mailLanguage}</label>
+        <select id="new-language" class="field"><option value="de">Deutsch</option><option value="en">English</option></select>
+        <label class="choice"><input id="new-admin" type="checkbox"><span>Admin<small>{msg:adminHint}</small></span></label>
+        <div class="actions">
+            <button type="button" class="btn btn-secondary" data-close>{msg:cancel}</button>
+            <button class="btn">{msg:create}</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-text">
+    <p id="confirm-text"></p>
+    <form class="actions">
+        <button type="button" class="btn btn-secondary" data-close>{msg:cancel}</button>
+        <button class="btn btn-danger" id="confirm-yes"></button>
+    </form>
+</dialog>
 
 <div id="texts" hidden data-locale="{msg:localeTag}"
      data-last-admin="{msg:errorLastAdmin}"
      data-decided="{msg:errorDecided}"
-     data-failed="{msg:errorFailed}"></div>
+     data-failed="{msg:errorFailed}"
+     data-approved="{msg:doneApproved}"
+     data-rejected="{msg:doneRejected}"
+     data-created="{msg:doneCreated}"
+     data-ask-block="{msg:askBlock}" data-done-block="{msg:doneBlocked}" data-done-unblock="{msg:doneUnblocked}"
+     data-ask-make-admin="{msg:askMakeAdmin}" data-done-make-admin="{msg:doneAdmin}"
+     data-ask-revoke-admin="{msg:askRevokeAdmin}" data-done-revoke-admin="{msg:doneNoAdmin}"></div>
 <script>
-    const texts = document.getElementById('texts').dataset;
-    const error = document.getElementById('error');
-    async function send(method, path, body) {
+    const byId = function (id) { return document.getElementById(id); };
+    const all = function (selector, action) { document.querySelectorAll(selector).forEach(action); };
+    const texts = byId('texts').dataset;
+    const withName = function (text, name) { return text.replace('%s', function () { return name; }); };
+    const key = function (prefix, change) { return prefix + change[0].toUpperCase() + change.slice(1); };
+
+    // The page reloads after every change, so the message about it travels in the session storage.
+    const done = sessionStorage.getItem('done');
+    if (done) {
+        sessionStorage.removeItem('done');
+        byId('done').hidden = false;
+        byId('done').textContent = done;
+    }
+
+    let sending = false;
+    async function send(method, path, body, message) {
+        if (sending) return;
+        sending = true;
         let status = 0;
         try {
             const response = await fetch('/api/admin' + path, {
                 method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             });
-            if (response.ok) { location.reload(); return; }
+            if (response.ok) {
+                sessionStorage.setItem('done', message);
+                location.reload();
+                return;
+            }
             status = response.status;
         } catch (e) { /* reported below */ }
+        sending = false;
+        all('dialog[open]', function (dialog) { dialog.close(); });
+        const error = byId('error');
         error.textContent = status === 409 && path.startsWith('/users')
             ? texts.lastAdmin
             : status === 409 ? texts.decided
             : texts.failed + (status ? ' (' + status + ')' : '');
+        byId('done').hidden = true;
         error.hidden = false;
-        error.scrollIntoView();
+        error.scrollIntoView({ block: 'center' });
     }
-    document.querySelectorAll('[data-decide]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const id = button.dataset.decide;
-            send('POST', '/access-requests/' + id + '/decision', {
-                approve: button.dataset.approve === 'true',
-                comment: document.getElementById('comment-' + id).value
-            });
+
+    // Requests
+    function decide(element, id, approve, comment) {
+        send('POST', '/access-requests/' + id + '/decision', { approve: approve, comment: comment },
+            withName(approve ? texts.approved : texts.rejected, element.dataset.name));
+    }
+    all('[data-approve]', function (button) {
+        button.addEventListener('click', function () { decide(button, button.dataset.approve, true, ''); });
+    });
+    all('[data-reject]', function (form) {
+        const actions = form.parentElement.querySelector('[data-decision]');
+        const open = actions.querySelector('[data-open-reject]');
+        const show = function (visible) { form.hidden = !visible; actions.hidden = visible; };
+        open.addEventListener('click', function () { show(true); form.querySelector('textarea').focus(); });
+        form.querySelector('[data-close-reject]').addEventListener('click', function () { show(false); open.focus(); });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            decide(form, form.dataset.reject, false, form.querySelector('textarea').value);
         });
     });
-    document.querySelectorAll('[data-user]').forEach(function (button) {
+
+    // Users
+    const changes = {
+        block: { active: false }, unblock: { active: true }, makeAdmin: { admin: true }, revokeAdmin: { admin: false }
+    };
+    let confirmed = null;
+    all('[data-change]', function (button) {
         button.addEventListener('click', function () {
-            send('PATCH', '/users/' + button.dataset.user, { [button.dataset.field]: button.dataset.value === 'true' });
+            const change = button.dataset.change;
+            const user = button.parentElement.dataset;
+            const apply = function () {
+                send('PATCH', '/users/' + user.user, changes[change], withName(texts[key('done', change)], user.name));
+            };
+            const question = texts[key('ask', change)];
+            if (!question) { apply(); return; }
+            confirmed = apply;
+            byId('confirm-text').textContent = withName(question, user.name);
+            byId('confirm-yes').textContent = button.textContent;
+            byId('confirm-yes').classList.toggle('btn-danger', change !== 'makeAdmin');
+            byId('confirm').showModal();
         });
     });
-    document.getElementById('create').addEventListener('submit', function (event) {
+    byId('confirm').addEventListener('submit', function (event) { event.preventDefault(); confirmed(); });
+    byId('open-create').addEventListener('click', function () { byId('create').showModal(); byId('new-name').focus(); });
+    byId('create').addEventListener('submit', function (event) {
         event.preventDefault();
         send('POST', '/users', {
-            name: document.getElementById('new-name').value,
-            email: document.getElementById('new-email').value,
-            language: document.getElementById('new-language').value,
-            admin: document.getElementById('new-admin').checked
-        });
+            name: byId('new-name').value,
+            email: byId('new-email').value,
+            language: byId('new-language').value,
+            admin: byId('new-admin').checked
+        }, withName(texts.created, byId('new-name').value));
     });
-    document.querySelectorAll('time').forEach(function (time) {
+    all('[data-close]', function (button) {
+        button.addEventListener('click', function () { button.closest('dialog').close(); });
+    });
+    byId('search').addEventListener('input', function (event) {
+        const term = event.target.value.trim().toLowerCase();
+        let matches = 0;
+        all('#users tr', function (row) {
+            row.hidden = !row.dataset.search.toLowerCase().includes(term);
+            if (!row.hidden) matches++;
+        });
+        byId('no-match').style.display = matches ? 'none' : 'block';
+    });
+    all('time', function (time) {
         time.textContent = new Date(time.textContent).toLocaleString(texts.locale, { dateStyle: 'medium', timeStyle: 'short' });
     });
 </script>

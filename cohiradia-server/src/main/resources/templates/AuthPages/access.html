@@ -2,27 +2,28 @@
 {#title}{msg:requestAccess} | Cohiradia{/title}
 {#body}
 <section class="card form-card">
+    {#steps current=1 /}
     <h1>{msg:requestAccess}</h1>
     <p class="text-muted">{msg:accessIntro}</p>
-    {#if error}
-    <p class="form-error" role="alert">
-        {#switch error}
-        {#case NAME}{msg:nameInvalid}
-        {#case EMAIL}{msg:emailInvalid}
-        {#case REASON}{msg:reasonInvalid(maxReason)}
-        {/switch}
-    </p>
-    {/if}
-    <form method="post" action="/view/access">
+    {#if errors.any}<p class="notice notice-error" role="alert">{msg:checkInput}</p>{/if}
+    <form method="post" action="/view/access" novalidate>
         <label for="name">{msg:name}</label>
-        <input id="name" class="field" name="name" value="{name}" maxlength="{maxName}" autocomplete="name" required>
+        <input id="name" class="field" name="name" value="{name}" maxlength="{maxName}" autocomplete="name" required{#if errors.name} aria-invalid="true" aria-describedby="name-error" autofocus{/if}>
+        {#if errors.name}<p id="name-error" class="field-error">{msg:nameInvalid}</p>{/if}
         <label for="email">{msg:email}</label>
-        <input id="email" class="field" type="email" name="email" value="{email}" maxlength="254" autocomplete="email" required>
+        <input id="email" class="field" type="email" name="email" value="{email}" maxlength="254" autocomplete="email" required aria-describedby="{#if errors.email}email-error {/if}email-help"{#if errors.email} aria-invalid="true"{#if !errors.name} autofocus{/if}{/if}>
+        {#if errors.email}<p id="email-error" class="field-error">{msg:emailInvalid}</p>{/if}
+        <p id="email-help" class="field-help">{msg:emailHelp}</p>
         <label for="reason">{msg:reasonLabel}</label>
-        <textarea id="reason" class="field" name="reason" rows="5" maxlength="{maxReason}" required>{reason}</textarea>
-        <button class="btn">{msg:requestAccess}</button>
+        <textarea id="reason" class="field" name="reason" rows="5" maxlength="{maxReason}" required aria-describedby="{#if errors.reason}reason-error {/if}reason-help"{#if errors.reason} aria-invalid="true"{#if !errors.name && !errors.email} autofocus{/if}{/if}>{reason}</textarea>
+        {#if errors.reason}<p id="reason-error" class="field-error">{msg:reasonInvalid(maxReason)}</p>{/if}
+        <p class="field-help"><span id="reason-help">{msg:reasonHelp}</span><span data-count="reason"></span></p>
+        <button class="btn btn-block" data-busy="{msg:sending}">{msg:requestAccess}</button>
     </form>
-    <p><a href="/view/login">{msg:alreadyAccess}</a></p>
+    <div class="form-alternative">
+        <span>{msg:haveAccess}</span>
+        <a class="btn btn-secondary" href="/view/login">{msg:signIn}</a>
+    </div>
 </section>
 {/body}
 {/include}
