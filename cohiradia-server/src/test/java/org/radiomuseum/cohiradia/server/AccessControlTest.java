@@ -293,6 +293,19 @@ class AccessControlTest {
     }
 
     @Test
+    void signOutWorksWhenTheBrowserHidesTheOrigin() {
+        as(1).header("Origin", "null").header("Sec-Fetch-Site", "same-site").redirects().follow(false)
+                .post("/view/logout").then().statusCode(303).cookie(SignedIn.COOKIE, "");
+        as(1).redirects().follow(false).post("/view/logout").then().statusCode(303).cookie(SignedIn.COOKIE, "");
+        as(1).header("Origin", "null").header("Sec-Fetch-Site", "cross-site").post("/view/logout").then().statusCode(403);
+        as(1).header("Origin", "https://evil.example").post("/view/logout").then().statusCode(403);
+        // Only the sign-out is that lenient.
+        as(1).header("Origin", "null").header("Sec-Fetch-Site", "same-site").post("/api/admin/reload").then().statusCode(403);
+        assertThat(as(1).redirects().follow(false).get("/view/logout").then().statusCode(303)
+                .header("Location", "/view/recordings/").extract().cookies()).doesNotContainKey(SignedIn.COOKIE);
+    }
+
+    @Test
     void loginReturnsToTheSite() {
         var page = SITE + "/de/archiv/detail/?id=100";
         given().queryParam("next", page).get("/view/login").then().body(containsString("value=\"" + page + "\""));

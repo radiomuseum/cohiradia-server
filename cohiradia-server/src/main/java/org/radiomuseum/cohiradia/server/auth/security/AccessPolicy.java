@@ -52,7 +52,7 @@ public class AccessPolicy implements HttpSecurityPolicy {
             return CheckResult.permit();
         }
         if (PUBLIC_FORMS.contains(path)) {
-            return read || sameOrigin(context) || path.equals(LOGOUT) && fromSite(context)
+            return read || sameOrigin(context) || path.equals(LOGOUT) && maySignOut(context)
                     ? CheckResult.permit() : CheckResult.deny();
         }
         return identity.map(caller -> {
@@ -65,9 +65,16 @@ public class AccessPolicy implements HttpSecurityPolicy {
         });
     }
 
-    /** The static site may sign users out, nothing else. */
-    private boolean fromSite(RoutingContext context) {
-        return config.siteOrigin().equalsIgnoreCase(context.request().getHeader("Origin"));
+    /**
+     * The static site may sign users out, nothing else. Privacy settings can hide the origin; signing out
+     * is harmless enough to accept that, unless the browser says that the request comes from another site.
+     */
+    private boolean maySignOut(RoutingContext context) {
+        var origin = context.request().getHeader("Origin");
+        if (origin == null || origin.equals("null")) {
+            return !"cross-site".equalsIgnoreCase(context.request().getHeader("Sec-Fetch-Site"));
+        }
+        return config.siteOrigin().equalsIgnoreCase(origin);
     }
 
     /** CSRF protection for state-changing requests; browsers always send Origin with them. */

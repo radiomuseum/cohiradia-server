@@ -26,7 +26,7 @@ public class SessionService {
 
     public static final String COOKIE = "cohiradia_session";
 
-    private static final String START_PAGE = "/view/recordings/";
+    static final String START_PAGE = "/view/recordings/";
     private static final String LOGIN_PAGE = "/view/login";
     private static final int MAX_TARGET = 1000;
     /** Printable ASCII without backslash, which browsers treat as a slash. */
