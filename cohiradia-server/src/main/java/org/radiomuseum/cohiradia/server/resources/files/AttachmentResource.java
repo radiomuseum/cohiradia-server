@@ -31,9 +31,10 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_OCTET_STREAM)
 public class AttachmentResource extends BaseFileResource {
 
-    /** The attachments of a recording by name, without hidden files such as .DS_Store. */
+    /** The attachments of a recording by name, without unreadable and hidden files such as .DS_Store. */
     public static List<File> list(RecordingDescriptor descriptor) {
-        var files = new File(descriptor.basePath(), "attachments").listFiles(file -> file.isFile() && !file.isHidden());
+        var files = new File(descriptor.basePath(), "attachments").listFiles(
+                file -> file.isFile() && file.canRead() && !file.isHidden());
         return files == null ? List.of() : Arrays.stream(files).sorted(Comparator.comparing(File::getName)).toList();
     }
 

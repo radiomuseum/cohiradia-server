@@ -16,6 +16,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
 
 /** Attachments are listed publicly, but only signed-in users get the files. */
@@ -53,6 +55,15 @@ class AttachmentEndpointTest {
     }
 
     @Test
+    void detailPageShowsAttachmentsOnlyWhenThereAreSome() {
+        signedIn().get("/view/recordings/" + RECORDING_ID).then().statusCode(200)
+                .body(containsString("<h2>Attachments</h2>")).body(containsString("href=\"" + listedPath() + "\""))
+                .body(containsString("T\u00f6ne &amp; 100% &quot;Radio&quot;.mp3")).body(containsString("1 KB"));
+        signedIn().get("/view/recordings/" + TestDataResource.UNINDEXED_RECORDING_ID).then().statusCode(200)
+                .body(not(containsString("Attachments")));
+    }
+
+    @Test
     void othersAreSentToTheLoginAndBack() {
         var path = listedPath();
         raw().get(path).then().statusCode(401);
@@ -62,6 +73,15 @@ class AttachmentEndpointTest {
         assertThat(login).startsWith("/view/login?next=%2Ffiles%2Fattachment%2F");
         // The login page accepts the file as target, otherwise the field would be empty.
         raw().get(login).then().statusCode(200).body(containsString("value=\"" + path + "\""));
+    }
+
+    @Test
+    void unreadableFilesAreNotListed() {
+        var file = directory.resolve(NAME).toFile();
+        // Root may read everything, e.g. in the Docker build.
+        assumeTrue(file.setReadable(false) && !file.canRead());
+        given().get(LIST).then().statusCode(200).body("size()", equalTo(0));
+        signedIn().get("/view/recordings/" + RECORDING_ID).then().body(not(containsString("Attachments")));
     }
 
     @Test

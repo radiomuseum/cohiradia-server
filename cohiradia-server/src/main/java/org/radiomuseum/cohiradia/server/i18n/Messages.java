@@ -447,4 +447,7 @@ public interface Messages {
 
     @Message
     String storedData();
+
+    @Message
+    String attachments();
 }

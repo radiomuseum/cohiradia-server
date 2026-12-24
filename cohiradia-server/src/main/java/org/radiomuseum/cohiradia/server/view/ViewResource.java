@@ -14,12 +14,14 @@ import org.radiomuseum.cohiradia.meta.descriptor.RecordingDescriptor;
 import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
+import org.radiomuseum.cohiradia.server.resources.files.AttachmentResource;
 
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Path("/view/recordings")
 public class ViewResource {
@@ -53,6 +55,16 @@ public class ViewResource {
         }
     }
 
+    /** An additional file of a recording, usually far smaller than the recording itself. */
+    public record AttachmentView(String name, String link, long bytes) {
+
+        public String size() {
+            double megabytes = bytes / (1024.0 * 1024);
+            return megabytes >= 1 ? String.format(Locale.ROOT, "%.1f MB", megabytes)
+                    : Math.max(1, Math.round(bytes / 1024.0)) + " KB";
+        }
+    }
+
     @Inject
     MetadataCache cache;
 
@@ -61,7 +73,8 @@ public class ViewResource {
 
     @CheckedTemplate(requireTypeSafeExpressions = false)
     public static class Templates {
-        public static native TemplateInstance recording(RecordingView recording, String waveName);
+        public static native TemplateInstance recording(RecordingView recording, String waveName,
+                                                        List<AttachmentView> attachments);
         public static native TemplateInstance recordings(List<RecordingView> recordings);
     }
 
@@ -73,7 +86,11 @@ public class ViewResource {
         if (descriptor == null) {
             throw new NotFoundException("Unknown recording: " + id);
         }
-        return language.render(Templates.recording(view(descriptor), DatFilename.generate(descriptor).replace(".dat", "")));
+        var attachments = AttachmentResource.list(descriptor).stream()
+                .map(file -> new AttachmentView(file.getName(), AttachmentResource.path(id, file.getName()), file.length()))
+                .toList();
+        return language.render(Templates.recording(view(descriptor),
+                DatFilename.generate(descriptor).replace(".dat", ""), attachments));
     }
 
     /** All recordings, newest first. */

@@ -1,5 +1,6 @@
 {@org.radiomuseum.cohiradia.server.view.ViewResource$RecordingView recording}
 {@java.lang.String waveName}
+{@java.util.List<org.radiomuseum.cohiradia.server.view.ViewResource$AttachmentView> attachments}
 {#let descriptor=recording.descriptor}
 {#include base}
 {#title}{recording.title} | Cohiradia{/title}
@@ -51,6 +52,18 @@
         <span class="download-size">{descriptor.sizeAsGB()} GB</span>
     </a>
 </div>
+
+{#if !attachments.isEmpty}
+<h2>{msg:attachments}</h2>
+<div class="card">
+    {#for attachment in attachments}
+    <a class="download" href="{attachment.link}">
+        <span class="download-name">{attachment.name}</span>
+        <span class="download-size">{attachment.size}</span>
+    </a>
+    {/for}
+</div>
+{/if}
 {/body}
 {/include}
 {/let}
