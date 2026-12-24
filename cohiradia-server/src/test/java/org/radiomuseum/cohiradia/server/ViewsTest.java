@@ -53,6 +53,7 @@ class ViewsTest {
                 .body(Matchers.containsString("Test Recording 100"))
                 .body(Matchers.containsString("2025-05-01 10:00"))
                 .body(Matchers.containsString("1000 kHz"))
+                .body(Matchers.containsString("2000 kS/s"))
                 .body(Matchers.containsString("UNINDEXED"));
     }
 

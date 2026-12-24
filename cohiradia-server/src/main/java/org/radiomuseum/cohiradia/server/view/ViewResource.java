@@ -15,6 +15,7 @@ import org.radiomuseum.cohiradia.meta.yaml.MetaData;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -30,9 +31,20 @@ public class ViewResource {
     public record RecordingView(RecordingDescriptor descriptor, String title, ZonedDateTime recorded) {
 
         private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
+        private static final DateTimeFormatter SHORT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
         public String recordedFormatted() {
             return recorded == null ? "" : recorded.format(FORMAT);
+        }
+
+        /** Without the offset, which only the detail page has room for. */
+        public String recordedShort() {
+            return recorded == null ? "" : recorded.format(SHORT_FORMAT);
+        }
+
+        /** 1250000 becomes 1250, 62500 becomes 62.5. */
+        public String sampleRateKsps() {
+            return BigDecimal.valueOf(descriptor.sampleRate(), 3).stripTrailingZeros().toPlainString();
         }
 
         /** The descriptor holds Hz. */

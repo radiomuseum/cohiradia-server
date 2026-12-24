@@ -302,6 +302,9 @@
     .chip button { @apply cursor-pointer leading-none text-muted; }
     .chip button:hover { @apply text-ink; }
 
+    @media (max-width: 900px) {
+        .hide-md { display: none; }
+    }
     @media (max-width: 640px) {
         .hide-sm { display: none; }
         h1 { font-size: 1.6rem; }

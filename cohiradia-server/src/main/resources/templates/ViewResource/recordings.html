@@ -15,9 +15,9 @@
             <tr>
                 <th>{msg:recording}</th>
                 <th class="num hide-sm">{msg:centerFrequency}</th>
-                <th class="num hide-sm">{msg:sampleRate}</th>
+                <th class="num hide-md">{msg:sampleRate}</th>
                 <th class="num hide-sm">{msg:recorded}</th>
-                <th class="num hide-sm">{msg:parts}</th>
+                <th class="num hide-md">{msg:parts}</th>
                 <th class="num">{msg:size}</th>
             </tr>
         </thead>
@@ -25,11 +25,11 @@
             {#for recording in recordings}
             {#let descriptor=recording.descriptor}
             <tr>
-                <td data-name><a href="/view/recordings/{descriptor.id()}">{recording.title}</a><div class="text-xs text-muted">{descriptor.name()}</div></td>
+                <td data-name class="wrap-anywhere"><a href="/view/recordings/{descriptor.id()}">{recording.title}</a><div class="text-xs text-muted">{descriptor.name()}</div></td>
                 <td class="num hide-sm">{recording.centerFrequencyKhz} kHz</td>
-                <td class="num hide-sm">{descriptor.sampleRate()} S/s</td>
-                <td class="num hide-sm">{recording.recordedFormatted}</td>
-                <td class="num hide-sm">{descriptor.parts().size()}</td>
+                <td class="num hide-md">{recording.sampleRateKsps} kS/s</td>
+                <td class="num hide-sm">{recording.recordedShort}</td>
+                <td class="num hide-md">{descriptor.parts().size()}</td>
                 <td class="num">{descriptor.sizeAsGB()} GB</td>
             </tr>
             {/let}
