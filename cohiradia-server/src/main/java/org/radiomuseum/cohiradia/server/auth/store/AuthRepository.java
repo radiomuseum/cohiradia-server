@@ -262,6 +262,11 @@ public class AuthRepository {
                 Status.UNVERIFIED.name(), now.minus(KEEP_UNVERIFIED).toString());
     }
 
+    /** Reads from the database file; throws when that fails. */
+    public synchronized boolean isAvailable() {
+        return query("SELECT count(*) FROM users", row -> row.getInt(1)).get(0) > 0 || users.isEmpty();
+    }
+
     // ---------- JDBC plumbing ----------
 
     private interface RowMapper<T> {

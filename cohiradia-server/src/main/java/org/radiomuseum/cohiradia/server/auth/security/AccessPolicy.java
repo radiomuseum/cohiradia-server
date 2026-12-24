@@ -26,7 +26,7 @@ public class AccessPolicy implements HttpSecurityPolicy {
      * encoded separators must not turn a public prefix into a way to other paths.
      */
     private static final Pattern PUBLIC_READ =
-            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/api/userinfo|/view/css/app\\.css");
+            Pattern.compile("/api/metadata(/[A-Za-z0-9-]+)*/?|/api/userinfo|/api/health|/view/css/app\\.css");
 
     private static final String LOGOUT = "/view/logout";
 

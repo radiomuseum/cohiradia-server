@@ -76,7 +76,7 @@ class AccessControlTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/metadata", "/api/metadata/100", "/api/metadata/info-metadata",
-            "/api/userinfo", "/view/css/app.css", "/view/login", "/view/access"})
+            "/api/userinfo", "/api/health", "/view/css/app.css", "/view/login", "/view/access"})
     void publicPathsNeedNoLogin(String path) {
         given().get(path).then().statusCode(200);
     }

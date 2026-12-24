@@ -23,7 +23,7 @@ services:
       - ${RMORG_DESCRIPTOR_BASE:?set it in .env}:${RMORG_DESCRIPTOR_BASE}
       - ${RMORG_STORAGE_BASE:?set it in .env}:${RMORG_STORAGE_BASE}
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/userinfo HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
       interval: 30s
       timeout: 5s
       start_period: 30s
