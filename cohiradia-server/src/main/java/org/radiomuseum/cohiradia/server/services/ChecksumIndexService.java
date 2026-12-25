@@ -136,7 +136,7 @@ public class ChecksumIndexService {
         if (!partsChanged && target.exists()) {
             return false;
         }
-        var webSeed = "%s/files/ws/%d/".formatted(config.publicBaseUrl(), descriptor.id());
+        var webSeed = "%s/files/ws/%d/".formatted(config.publicOrigin(), descriptor.id());
         var announce = config.torrentAnnounce().filter(a -> !a.isBlank()).orElse(null);
         byte[] torrent = TorrentFile.generate(descriptor, TorrentFile.DEFAULT_PIECE_LENGTH, webSeed, announce);
         var tmp = new File(directory, TORRENT_FILENAME + ".tmp");

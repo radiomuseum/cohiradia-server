@@ -28,11 +28,12 @@ import static org.radiomuseum.cohiradia.server.TestDataResource.RECORDING_ID;
 @TestProfile(TorrentEndpointTest.TorrentEnabled.class)
 class TorrentEndpointTest {
 
-    /** Torrents are off by default, see AccessControlTest. */
+    /** Torrents are off by default, see AccessControlTest. The trailing slash must not end up in any URL. */
     public static class TorrentEnabled implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("rmorg.torrent.enabled", "true");
+            return Map.of("rmorg.torrent.enabled", "true",
+                    "rmorg.public.base-url", "https://archive.cohiradia.org/");
         }
     }
 
@@ -58,7 +59,7 @@ class TorrentEndpointTest {
         assertThat(body).startsWith("d");
         assertThat(body).contains("4:infod");
         assertThat(body).contains("8:url-listl");
-        assertThat(body).contains("/files/ws/" + RECORDING_ID + "/");
+        assertThat(body).contains("https://archive.cohiradia.org/files/ws/" + RECORDING_ID + "/");
         assertThat(body).contains("4:name7:TESTREC");
         assertThat(body).contains("9:part0.wav").contains("9:part1.wav");
 
@@ -73,6 +74,13 @@ class TorrentEndpointTest {
 
         get("/files/ws/" + RECORDING_ID + "/WRONGDIR/part0.wav").then().statusCode(404);
         get("/files/ws/" + RECORDING_ID + "/TESTREC/nope.wav").then().statusCode(404);
+    }
+
+    @Test
+    void metalinkIgnoresTrailingSlashOfTheBaseUrl() {
+        assertThat(get("/files/metalink/" + RECORDING_ID).then().statusCode(200).extract().asString())
+                .contains("https://archive.cohiradia.org/files/wav/" + RECORDING_ID)
+                .doesNotContain("cohiradia.org//");
     }
 
     private static String statusBody() {

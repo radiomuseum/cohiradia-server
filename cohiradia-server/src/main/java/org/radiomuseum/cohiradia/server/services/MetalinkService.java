@@ -36,7 +36,7 @@ public class MetalinkService {
         var parts = descriptor.parts();
         var files = IntStream.range(0, parts.size())
                 .mapToObj(i -> fileEntry(descriptor, parts.get(i),
-                        config.publicBaseUrl() + signatures.downloadLink(
+                        config.publicOrigin() + signatures.downloadLink(
                                 "/files/wav/" + descriptor.id(), Integer.toString(i), userId)))
                 .collect(Collectors.joining("\n"))
                 .indent(2);
