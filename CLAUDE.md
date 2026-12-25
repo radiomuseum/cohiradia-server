@@ -83,6 +83,7 @@ One class per endpoint, shared code in `BaseFileResource` and `ByteRange`. All r
 
 ## Conventions
 
+- **Methods**: one level of abstraction. A public method reads as a list of named steps, the details go into private methods below it. Conditions with more than two operands get a name (`isPublicRead`). No nested `?:`, no calls nested more than two deep. Example: `AuthMechanism.identify`.
 - **Lombok**: `RecordingDescriptor` uses fluent accessors (`descriptor.name()`), `MetaData` bean getters (`getUri()`). Match the surrounding class.
 - **CDI**: field `@Inject`, not constructor injection.
 - **Jackson** mappers only from `JacksonFactory` (date handling). YAML keys are kebab-case via `@JsonProperty`.
