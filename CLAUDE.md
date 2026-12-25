@@ -57,7 +57,7 @@ One class per endpoint, shared code in `BaseFileResource` and `ByteRange`. All r
 - Package dependencies only point to the right: `security`, `magiclink`, `accessrequest` → `session` → `shared` → `store`.
 - Every sign-in method ends in `SessionService.signIn`, the only place that issues the cookie. A new one needs a `SignInMethod` constant, its own package next to `magiclink`, and its public paths in `AccessPolicy`. Nothing behind the cookie may depend on the method.
 - **Responses must never reveal whether an address is known.** Links in mails open a page whose button redeems the one-time token, because mail scanners follow links.
-- `AuthRepository` (SQLite) mirrors users in memory, because they are read on the event loop. New columns need a migration in `init()`, see `addLastSignIn`.
+- `store` holds one repository per topic on top of `AuthDatabase` (SQLite, schema, transactions). Changes across repositories go through `AuthDatabase.inTransaction`, see `AccessService`. `UserRepository` mirrors users in memory, because they are read on the event loop. New columns need a migration in `AuthDatabase.init()`, see `addLastSignIn`.
 
 ### Contract with other repositories
 

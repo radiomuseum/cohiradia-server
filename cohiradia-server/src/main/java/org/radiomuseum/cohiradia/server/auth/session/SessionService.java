@@ -8,8 +8,8 @@ import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.net.URLEncoder;
@@ -51,7 +51,7 @@ public class SessionService {
     AuthPages pages;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
 
     @Inject
     SignatureService signatures;
@@ -61,7 +61,7 @@ public class SessionService {
      * survives closing the browser, otherwise the cookie is dropped with it.
      */
     public Response signIn(User user, SignInMethod method, String next, boolean remember) {
-        repository.signedIn(user.id(), language.current());
+        users.signedIn(user.id(), language.current());
         return openTarget(allowedTargetOr(next, START_PAGE))
                 .cookie(sessionCookie(user, method, remember)).build();
     }

@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.radiomuseum.cohiradia.server.auth.session.SessionService;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequestRepository;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Instant;
@@ -42,7 +43,10 @@ class AccessControlTest {
     MockMailbox mailbox;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
+
+    @Inject
+    AccessRequestRepository requests;
 
     @Inject
     SessionService sessions;
@@ -201,7 +205,7 @@ class AccessControlTest {
     @Test
     void rememberedSessionLastsThirtyDaysOthersEndWithTheBrowser() {
         long id = newUser();
-        var email = repository.findUser(id).orElseThrow().email();
+        var email = users.find(id).orElseThrow().email();
         long now = Instant.now().getEpochSecond();
 
         var plain = signIn(email, null);
@@ -235,7 +239,7 @@ class AccessControlTest {
     @Test
     void loginDoesNotRevealUnknownAddresses() {
         long id = newUser();
-        var email = repository.findUser(id).orElseThrow().email();
+        var email = users.find(id).orElseThrow().email();
         var known = form().formParam("email", email).post("/view/login");
         mailbox.clear();
         var unknown = form().formParam("email", "nobody@example.org").post("/view/login");
@@ -324,7 +328,7 @@ class AccessControlTest {
     void approvedRequestBecomesAUser() {
         var email = randomEmail();
         requestAccess(email, "<b>Eve</b>", "I collect recordings");
-        assertThat(repository.requests()).noneMatch(r -> r.email().equals(email));
+        assertThat(requests.all()).noneMatch(r -> r.email().equals(email));
 
         var token = mailedToken(email);
         form().formParam("token", token).post("/view/access/confirm").then().statusCode(200);
@@ -340,7 +344,7 @@ class AccessControlTest {
 
         decide(email, true).then().statusCode(200);
         assertThat(mailbox.getMailsSentTo(email)).hasSize(1);
-        var user = repository.findUser(email).orElseThrow();
+        var user = users.find(email).orElseThrow();
         assertThat(user.active()).isTrue();
         assertThat(user.admin()).isFalse();
         assertThat(user.createdBy()).isEqualTo(ADMIN_EMAIL);
@@ -352,7 +356,7 @@ class AccessControlTest {
 
     @Test
     void activeUserAskingForAccessIsPointedToTheLogin() {
-        var email = repository.findUser(newUser()).orElseThrow().email();
+        var email = users.find(newUser()).orElseThrow().email();
         requestAccess(email, "Eve", "again");
         assertThat(mailbox.getMailsSentTo(email)).hasSize(1);
         assertThat(mailbox.getMailsSentTo(email).get(0).getText()).contains("already has access").doesNotContain("token=");
@@ -374,9 +378,9 @@ class AccessControlTest {
         form().formParam("token", mailedToken(email)).post("/view/access/confirm");
         long id = requestId(email);
         decide(email, false).then().statusCode(200);
-        assertThat(repository.findUser(email)).isEmpty();
+        assertThat(users.find(email)).isEmpty();
         decide(id, true).then().statusCode(409);
-        assertThat(repository.findUser(email)).isEmpty();
+        assertThat(users.find(email)).isEmpty();
     }
 
     @Test
@@ -461,7 +465,7 @@ class AccessControlTest {
         requestAccess(email, "Eve", "why");
         form().formParam("token", mailedToken(email)).post("/view/access/confirm");
         decide(email, true).then().statusCode(200);
-        long id = repository.findUser(email).orElseThrow().id();
+        long id = users.find(email).orElseThrow().id();
         long other = newUser();
         var link = signedLink(id, "/files/wav/100?part=0");
         mailbox.clear();
@@ -470,16 +474,16 @@ class AccessControlTest {
 
         deleteUser(id).then().statusCode(204);
 
-        assertThat(repository.findUser(email)).isEmpty();
-        assertThat(repository.requests()).noneMatch(r -> r.email().equals(email));
-        assertThat(repository.findUser(other)).isPresent();
+        assertThat(users.find(email)).isEmpty();
+        assertThat(requests.all()).noneMatch(r -> r.email().equals(email));
+        assertThat(users.find(other)).isPresent();
         as(id).get("/view/recordings/").then().statusCode(401);
         given().get(link).then().statusCode(401);
         form().formParam("token", loginToken).post("/view/login/confirm").then().statusCode(400);
         deleteUser(id).then().statusCode(404);
 
         // The address can apply again, and the new user gets a new id.
-        assertThat(repository.saveUser(email, "Eve", false, Language.EN, "test").id()).isGreaterThan(other);
+        assertThat(users.save(email, "Eve", false, Language.EN, "test").id()).isGreaterThan(other);
     }
 
     @Test
@@ -490,15 +494,15 @@ class AccessControlTest {
         long id = newUser();
         as(1).header("Origin", "https://evil.example").delete("/api/admin/users/" + id).then().statusCode(403);
         as(id).header("Origin", ORIGIN).delete("/api/admin/users/" + newUser()).then().statusCode(403);
-        assertThat(repository.findUser(id)).isPresent();
-        assertThat(repository.findUser(1)).isPresent();
+        assertThat(users.find(id)).isPresent();
+        assertThat(users.find(1)).isPresent();
     }
 
     @Test
     void nameAndMailLanguageCanBeChanged() {
         long id = newUser();
         changeUser(id, "{\"name\":\" Eva <b> \",\"language\":\"de\"}").then().statusCode(200);
-        var user = repository.findUser(id).orElseThrow();
+        var user = users.find(id).orElseThrow();
         assertThat(user.name()).isEqualTo("Eva <b>");
         assertThat(user.language()).isEqualTo(Language.DE);
         assertThat(user.active()).isTrue();
@@ -509,12 +513,12 @@ class AccessControlTest {
     @Test
     void signInIsRemembered() {
         long id = newUser();
-        assertThat(repository.findUser(id).orElseThrow().lastSignIn()).isNull();
-        var email = repository.findUser(id).orElseThrow().email();
+        assertThat(users.find(id).orElseThrow().lastSignIn()).isNull();
+        var email = users.find(id).orElseThrow().email();
         form().formParam("email", email).post("/view/login");
-        assertThat(repository.findUser(id).orElseThrow().lastSignIn()).isNull();
+        assertThat(users.find(id).orElseThrow().lastSignIn()).isNull();
         form().redirects().follow(false).formParam("token", mailedToken(email)).post("/view/login/confirm");
-        assertThat(java.time.Instant.parse(repository.findUser(id).orElseThrow().lastSignIn()))
+        assertThat(java.time.Instant.parse(users.find(id).orElseThrow().lastSignIn()))
                 .isAfter(java.time.Instant.now().minusSeconds(60));
     }
 
@@ -547,7 +551,7 @@ class AccessControlTest {
     }
 
     private long newUser() {
-        return repository.saveUser(randomEmail(), "Test", false, Language.EN, "test").id();
+        return users.save(randomEmail(), "Test", false, Language.EN, "test").id();
     }
 
     private static String signedLink(long userId, String url) {
@@ -568,7 +572,7 @@ class AccessControlTest {
     }
 
     private long requestId(String email) {
-        return repository.requests().stream().filter(r -> r.email().equals(email)).findFirst().orElseThrow().id();
+        return requests.all().stream().filter(r -> r.email().equals(email)).findFirst().orElseThrow().id();
     }
 
     private Response decide(String email, boolean approve) {

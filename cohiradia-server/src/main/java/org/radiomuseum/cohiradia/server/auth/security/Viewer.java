@@ -1,7 +1,8 @@
 package org.radiomuseum.cohiradia.server.auth.security;
 
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequestRepository;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
@@ -17,7 +18,10 @@ public class Viewer {
     SecurityIdentity identity;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
+
+    @Inject
+    AccessRequestRepository requests;
 
     public boolean isSignedIn() {
         return identity.hasRole(AuthMechanism.ROLE_USER);
@@ -29,11 +33,11 @@ public class Viewer {
 
     /** Shown next to the menu entry, so that admins notice open requests on every page. */
     public int getPendingRequests() {
-        return isAdmin() ? repository.pendingRequests() : 0;
+        return isAdmin() ? requests.pendingCount() : 0;
     }
 
     public String getName() {
         Long id = identity.getAttribute(AuthMechanism.USER_ID);
-        return id == null ? "" : repository.findUser(id).map(User::name).orElse("");
+        return id == null ? "" : users.find(id).map(User::name).orElse("");
     }
 }

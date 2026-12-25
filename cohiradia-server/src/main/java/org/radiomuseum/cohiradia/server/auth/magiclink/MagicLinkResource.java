@@ -19,7 +19,7 @@ import org.radiomuseum.cohiradia.server.auth.session.SessionService;
 import org.radiomuseum.cohiradia.server.auth.session.SignInMethod;
 import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
 import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.EmailAddress;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 /** The login page with the magic-link form, and the page its mails link to. */
@@ -64,7 +64,7 @@ public class MagicLinkResource {
     public Response request(@FormParam("email") String email, @FormParam("next") String next,
                             @Context HttpServerRequest request) {
         var address = email == null ? "" : email.trim();
-        if (!AuthRepository.isValidEmail(address)) {
+        if (!EmailAddress.isValid(address)) {
             return pages.page(400, Templates.login(target(next), address, true));
         }
         if (!limiter.allowClient(request)) {

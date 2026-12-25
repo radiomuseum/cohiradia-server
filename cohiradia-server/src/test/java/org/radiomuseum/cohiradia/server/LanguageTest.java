@@ -9,7 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequestRepository;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.io.IOException;
@@ -35,7 +36,10 @@ class LanguageTest {
     MockMailbox mailbox;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
+
+    @Inject
+    AccessRequestRepository requests;
 
     @BeforeEach
     void clearMailbox() {
@@ -81,7 +85,7 @@ class LanguageTest {
     void navigationFollowsLanguageAndRole() {
         given().get("/view/login?lang=de").then().body(containsString("href=\"https://www.cohiradia.org/de/archiv/\">Archiv<"))
                 .body(not(containsString("/view/logout")));
-        long id = repository.saveUser(UUID.randomUUID() + "@example.org", "Hans <b>", false, Language.EN, "test").id();
+        long id = users.save(UUID.randomUUID() + "@example.org", "Hans <b>", false, Language.EN, "test").id();
         given().cookie(SignedIn.COOKIE, SignedIn.session(id)).get("/view/recordings/").then()
                 .body(containsString("https://www.cohiradia.org/en/archiv/")).body(containsString("/view/logout"))
                 .body(containsString("Hans &lt;b&gt;")).body(not(containsString("/view/stats")));
@@ -97,7 +101,7 @@ class LanguageTest {
     @Test
     void mailsFollowTheLanguageOfTheApplicantAndTheAdmin() {
         var email = UUID.randomUUID() + "@example.org";
-        repository.signedIn(1, Language.EN);
+        users.signedIn(1, Language.EN);
         form().header("Accept-Language", "de").formParam("name", "Eva").formParam("email", email)
                 .formParam("reason", "Archiv").post("/view/access").then().body(containsString("Postfach"));
         var mail = mailbox.getMailsSentTo(email).get(0);
@@ -110,11 +114,11 @@ class LanguageTest {
         assertThat(mailbox.getMailsSentTo(TestDataResource.ADMIN_EMAIL).get(0).getText()).startsWith("Hello\n\nThere is a new");
 
         mailbox.clear();
-        long id = repository.requests().stream().filter(r -> r.email().equals(email)).findFirst().orElseThrow().id();
+        long id = requests.all().stream().filter(r -> r.email().equals(email)).findFirst().orElseThrow().id();
         admin().header("Origin", ORIGIN).contentType("application/json").body("{\"approve\":true}")
                 .post("/api/admin/access-requests/" + id + "/decision").then().statusCode(200);
         assertThat(mailbox.getMailsSentTo(email).get(0).getText()).startsWith("Guten Tag\n\nSie haben jetzt Zugang");
-        assertThat(repository.findUser(email).orElseThrow().language()).isEqualTo(Language.DE);
+        assertThat(users.find(email).orElseThrow().language()).isEqualTo(Language.DE);
     }
 
     @Test

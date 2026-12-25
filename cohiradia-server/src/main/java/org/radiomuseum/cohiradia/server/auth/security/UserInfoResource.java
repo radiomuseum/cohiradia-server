@@ -10,7 +10,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +35,7 @@ public class UserInfoResource {
     SecurityIdentity identity;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
 
     @Inject
     ApplicationConfiguration config;
@@ -52,7 +52,7 @@ public class UserInfoResource {
 
     private UserInfo currentUser() {
         return Optional.ofNullable(identity.<Long>getAttribute(AuthMechanism.USER_ID))
-                .flatMap(repository::findUser)
+                .flatMap(users::find)
                 .map(user -> new UserInfo(true, user.name(), identity.getRoles().stream().sorted().toList()))
                 .orElse(UserInfo.SIGNED_OUT);
     }

@@ -16,7 +16,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.shared.AuthPages;
 import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.EmailAddress;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 /** The public form to request access, and the page its confirmation mail links to. */
@@ -37,7 +37,7 @@ public class AccessResource {
 
         Errors errors() {
             return new Errors(name.isEmpty() || name.length() > MAX_NAME,
-                    !AuthRepository.isValidEmail(email),
+                    !EmailAddress.isValid(email),
                     reason.isEmpty() || reason.length() > MAX_REASON);
         }
 

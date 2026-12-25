@@ -17,9 +17,11 @@ import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.accessrequest.AccessService;
 import org.radiomuseum.cohiradia.server.auth.security.AuthMechanism;
 import org.radiomuseum.cohiradia.server.auth.store.AccessRequest;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.UserChange;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequestRepository;
+import org.radiomuseum.cohiradia.server.auth.store.EmailAddress;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository.UserChange;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.util.List;
@@ -37,7 +39,10 @@ public class UserAdminResource {
     }
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
+
+    @Inject
+    AccessRequestRepository requests;
 
     @Inject
     AccessService access;
@@ -48,14 +53,14 @@ public class UserAdminResource {
     @GET
     @Path("/users")
     public List<User> getUsers() {
-        return repository.users();
+        return users.all();
     }
 
     /** Creates a user without a request; an existing (blocked) user is reactivated. */
     @POST
     @Path("/users")
     public User createUser(NewUser user) {
-        if (user == null || !AuthRepository.isValidEmail(user.email())) {
+        if (user == null || !EmailAddress.isValid(user.email())) {
             throw new BadRequestException("invalid email");
         }
         var name = user.name() == null || user.name().isBlank() ? user.email().trim() : user.name().trim();
@@ -79,9 +84,9 @@ public class UserAdminResource {
             return conflict("own account");
         }
         try {
-            return Response.ok(repository.changeUser(id, new UserChange(change.active(), change.admin(), name, change.language()))
+            return Response.ok(users.change(id, new UserChange(change.active(), change.admin(), name, change.language()))
                     .orElseThrow(NotFoundException::new)).build();
-        } catch (AuthRepository.LastAdminException e) {
+        } catch (UserRepository.LastAdminException e) {
             return conflict("last active admin");
         }
     }
@@ -94,9 +99,9 @@ public class UserAdminResource {
             return conflict("own account");
         }
         try {
-            repository.deleteUser(id).orElseThrow(NotFoundException::new);
+            access.deleteUser(id).orElseThrow(NotFoundException::new);
             return Response.noContent().build();
-        } catch (AuthRepository.LastAdminException e) {
+        } catch (UserRepository.LastAdminException e) {
             return conflict("last active admin");
         }
     }
@@ -104,7 +109,7 @@ public class UserAdminResource {
     @GET
     @Path("/access-requests")
     public List<AccessRequest> getRequests() {
-        return repository.requests();
+        return requests.all();
     }
 
     @POST

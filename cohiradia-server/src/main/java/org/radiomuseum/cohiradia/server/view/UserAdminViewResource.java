@@ -12,8 +12,9 @@ import jakarta.ws.rs.core.Response;
 import org.radiomuseum.cohiradia.server.auth.security.AuthMechanism;
 import org.radiomuseum.cohiradia.server.auth.store.AccessRequest;
 import org.radiomuseum.cohiradia.server.auth.store.AccessRequest.Status;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AccessRequestRepository;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
 import java.util.Comparator;
@@ -27,7 +28,10 @@ public class UserAdminViewResource {
     private static final int SEARCH_FROM = 10;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
+
+    @Inject
+    AccessRequestRepository requests;
 
     @Inject
     RequestLanguage language;
@@ -52,16 +56,16 @@ public class UserAdminViewResource {
     @GET
     @Produces(MediaType.TEXT_HTML)
     public Response getUsers() {
-        var requests = repository.requests();
+        var confirmed = requests.all();
         Long viewer = identity.getAttribute(AuthMechanism.USER_ID);
-        var users = repository.users().stream()
+        var rows = users.all().stream()
                 .sorted(Comparator.comparing(User::name, String.CASE_INSENSITIVE_ORDER))
                 .map(user -> new UserRow(user, viewer != null && viewer == user.id(), nameOf(user.createdBy()))).toList();
         return Response.ok(language.render(Templates.users(
-                        requests.stream().filter(r -> r.status() == Status.PENDING).toList(),
-                        requests.stream().filter(r -> r.status() != Status.PENDING)
+                        confirmed.stream().filter(r -> r.status() == Status.PENDING).toList(),
+                        confirmed.stream().filter(r -> r.status() != Status.PENDING)
                                 .map(r -> new DecidedRow(r, nameOf(r.decidedBy()))).toList(),
-                        users, users.size() >= SEARCH_FROM)), MediaType.TEXT_HTML + ";charset=UTF-8")
+                        rows, rows.size() >= SEARCH_FROM)), MediaType.TEXT_HTML + ";charset=UTF-8")
                 .header("Cache-Control", "no-store")
                 .header("X-Frame-Options", "DENY")
                 .build();
@@ -69,6 +73,6 @@ public class UserAdminViewResource {
 
     /** Actors are stored as e-mail addresses, or as a technical name that tags/actor.html translates. */
     private String nameOf(String actor) {
-        return actor == null ? "" : repository.findUser(actor).map(User::name).orElse(actor);
+        return actor == null ? "" : users.find(actor).map(User::name).orElse(actor);
     }
 }

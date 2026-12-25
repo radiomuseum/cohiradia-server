@@ -7,7 +7,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.repositories.MetadataCache;
 
 import java.io.File;
@@ -24,7 +24,7 @@ public class HealthResource {
     }
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
 
     @Inject
     MetadataCache cache;
@@ -32,7 +32,7 @@ public class HealthResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response health() {
-        var database = check("database", repository::isAvailable);
+        var database = check("database", users::isAvailable);
         var recordings = check("recordings", this::recordingsReachable);
         var up = database && recordings;
         return Response.status(up ? 200 : 503).entity(new Health(up ? "UP" : "DOWN", database, recordings))

@@ -6,7 +6,7 @@ import jakarta.inject.Inject;
 import lombok.SneakyThrows;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.auth.shared.OneTimeTokens;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
+import org.radiomuseum.cohiradia.server.auth.store.AuthDatabase;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -33,14 +33,14 @@ public class SignatureService {
     ApplicationConfiguration config;
 
     @Inject
-    AuthRepository repository;
+    AuthDatabase database;
 
     private SecretKeySpec key;
 
     @PostConstruct
     void init() {
         var secret = config.authSecret().filter(s -> !s.isBlank())
-                .orElseGet(() -> repository.settingOrStore("signing-key", OneTimeTokens.randomToken()));
+                .orElseGet(() -> database.settingOrStore("signing-key", OneTimeTokens.randomToken()));
         key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 

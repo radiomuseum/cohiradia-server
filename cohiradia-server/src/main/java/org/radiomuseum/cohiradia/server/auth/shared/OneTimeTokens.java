@@ -3,9 +3,9 @@ package org.radiomuseum.cohiradia.server.auth.shared;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import lombok.SneakyThrows;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.Purpose;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.Token;
+import org.radiomuseum.cohiradia.server.auth.store.TokenRepository;
+import org.radiomuseum.cohiradia.server.auth.store.TokenRepository.Purpose;
+import org.radiomuseum.cohiradia.server.auth.store.TokenRepository.Token;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -22,16 +22,16 @@ public class OneTimeTokens {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Inject
-    AuthRepository repository;
+    TokenRepository tokens;
 
     public String issue(Purpose purpose, long subject, String next, Duration validity) {
         var token = randomToken();
-        repository.addToken(sha256(token), purpose, subject, next, Instant.now().plus(validity));
+        tokens.add(sha256(token), purpose, subject, next, Instant.now().plus(validity));
         return token;
     }
 
     public Optional<Token> redeem(String token, Purpose purpose) {
-        return token == null ? Optional.empty() : repository.takeToken(sha256(token), purpose);
+        return token == null ? Optional.empty() : tokens.take(sha256(token), purpose);
     }
 
     /** 256 random bits, hex encoded. */

@@ -6,9 +6,9 @@ import org.radiomuseum.cohiradia.server.auth.session.SessionService;
 import org.radiomuseum.cohiradia.server.auth.shared.AuthMails;
 import org.radiomuseum.cohiradia.server.auth.shared.OneTimeTokens;
 import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository.Purpose;
+import org.radiomuseum.cohiradia.server.auth.store.TokenRepository.Purpose;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 
 import java.time.Duration;
@@ -25,7 +25,7 @@ public class MagicLinkService {
     }
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
 
     @Inject
     SessionService sessions;
@@ -41,7 +41,7 @@ public class MagicLinkService {
 
     /** Mails a link if the address belongs to an active user; never tells the caller whether it does. */
     public void request(String email, String next, Language language) {
-        repository.findActiveUser(email)
+        users.findActive(email)
                 .filter(user -> limiter.allowAddress("login", user.email()))
                 .ifPresent(user -> mailLink(user, sessions.allowedTargetOr(next, null), language));
     }
@@ -53,7 +53,7 @@ public class MagicLinkService {
 
     public Optional<Confirmed> confirm(String token) {
         return tokens.redeem(token, Purpose.LOGIN)
-                .flatMap(t -> repository.findActiveUser(t.subject())
+                .flatMap(t -> users.findActive(t.subject())
                         .map(user -> new Confirmed(user, t.next())));
     }
 }

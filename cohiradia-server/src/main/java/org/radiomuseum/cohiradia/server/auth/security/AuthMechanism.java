@@ -14,8 +14,8 @@ import jakarta.inject.Inject;
 import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.auth.session.SessionService;
 import org.radiomuseum.cohiradia.server.auth.session.SignatureService;
-import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.store.User;
+import org.radiomuseum.cohiradia.server.auth.store.UserRepository;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
@@ -55,7 +55,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
     SessionService sessions;
 
     @Inject
-    AuthRepository repository;
+    UserRepository users;
 
     @Override
     public Uni<SecurityIdentity> authenticate(RoutingContext context, IdentityProviderManager manager) {
@@ -83,14 +83,14 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
         }
         return signatures.verifyDownload(context.normalizedPath(),
                         query.get("part"), query.get("u"), query.get("exp"), query.get("sig"))
-                .flatMap(repository::findActiveUser)
+                .flatMap(users::findActive)
                 .map(user -> identity(user, Set.of(ROLE_SIGNED_LINK)));
     }
 
     private Optional<SecurityIdentity> bySessionCookie(RoutingContext context) {
         return Optional.ofNullable(context.request().getCookie(SessionService.COOKIE))
                 .flatMap(cookie -> sessions.verify(cookie.getValue()))
-                .flatMap(repository::findActiveUser)
+                .flatMap(users::findActive)
                 .map(user -> identity(user, sessionRoles(user)));
     }
 
