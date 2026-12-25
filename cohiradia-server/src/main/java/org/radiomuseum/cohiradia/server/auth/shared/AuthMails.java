@@ -72,7 +72,7 @@ public class AuthMails {
     }
 
     private String url(String path) {
-        return config.publicBaseUrl().replaceAll("/+$", "") + path;
+        return config.publicOrigin() + path;
     }
 
     private void send(String to, Language language, Function<Messages, String> subjectText, TemplateInstance text) {

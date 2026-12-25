@@ -19,7 +19,6 @@ import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.Language;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Optional;
@@ -84,29 +83,25 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
         }
         return signatures.verifyDownload(context.normalizedPath(),
                         query.get("part"), query.get("u"), query.get("exp"), query.get("sig"))
-                .flatMap(this::activeUser)
-                .map(user -> identity(user, ROLE_SIGNED_LINK));
+                .flatMap(repository::findActiveUser)
+                .map(user -> identity(user, Set.of(ROLE_SIGNED_LINK)));
     }
 
     private Optional<SecurityIdentity> bySessionCookie(RoutingContext context) {
         return Optional.ofNullable(context.request().getCookie(SessionService.COOKIE))
                 .flatMap(cookie -> sessions.verify(cookie.getValue()))
-                .flatMap(this::activeUser)
+                .flatMap(repository::findActiveUser)
                 .map(user -> identity(user, sessionRoles(user)));
     }
 
-    private static String[] sessionRoles(User user) {
-        return user.admin() ? new String[]{ROLE_USER, ROLE_ADMIN} : new String[]{ROLE_USER};
+    private static Set<String> sessionRoles(User user) {
+        return user.admin() ? Set.of(ROLE_USER, ROLE_ADMIN) : Set.of(ROLE_USER);
     }
 
-    private Optional<User> activeUser(long id) {
-        return repository.findUser(id).filter(User::active);
-    }
-
-    private static SecurityIdentity identity(User user, String... roles) {
+    private static SecurityIdentity identity(User user, Set<String> roles) {
         return QuarkusSecurityIdentity.builder()
                 .setPrincipal(new QuarkusPrincipal(user.email()))
-                .addRoles(Set.of(roles))
+                .addRoles(roles)
                 .addAttribute(USER_ID, user.id())
                 .build();
     }
@@ -121,7 +116,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
     /** The language of the requested page applies to the login, too, but must not override a switch made there. */
     private static String loginPage(RoutingContext context) {
         var target = RequestLanguage.withoutLanguage(context.request().uri());
-        return "/view/login?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8)
+        return SessionService.loginPage(target)
                 + Language.of(context.queryParams().get("lang")).map(language -> "&lang=" + language.code()).orElse("");
     }
 

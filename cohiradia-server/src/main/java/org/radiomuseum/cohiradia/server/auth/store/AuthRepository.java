@@ -115,10 +115,6 @@ public class AuthRepository {
         update("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)");
     }
 
-    private void loadUsers() {
-        query("SELECT * FROM users", AuthRepository::toUser).forEach(user -> users.put(user.id(), user));
-    }
-
     /** Databases created before this column existed: their users may have signed in, so it is unknown. */
     private void addLastSignIn() {
         if (query("SELECT 1 FROM pragma_table_info('users') WHERE name = 'last_sign_in'", row -> 1).isEmpty()) {
@@ -128,6 +124,10 @@ public class AuthRepository {
                 update("UPDATE users SET last_sign_in = ''");
             }
         }
+    }
+
+    private void loadUsers() {
+        query("SELECT * FROM users", AuthRepository::toUser).forEach(user -> users.put(user.id(), user));
     }
 
     @PreDestroy
@@ -166,6 +166,14 @@ public class AuthRepository {
     public Optional<User> findUser(String email) {
         var normalized = normalize(email);
         return users.values().stream().filter(user -> user.email().equals(normalized)).findFirst();
+    }
+
+    public Optional<User> findActiveUser(long id) {
+        return findUser(id).filter(User::active);
+    }
+
+    public Optional<User> findActiveUser(String email) {
+        return findUser(email).filter(User::active);
     }
 
     public List<User> users() {

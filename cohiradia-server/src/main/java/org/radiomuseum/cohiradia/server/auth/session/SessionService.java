@@ -12,6 +12,8 @@ import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.auth.store.User;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -60,24 +62,27 @@ public class SessionService {
      */
     public Response signIn(User user, SignInMethod method, String next, boolean remember) {
         repository.signedIn(user.id(), language.current());
-        return openTarget(isAllowedTarget(next) ? next : START_PAGE)
+        return openTarget(allowedTargetOr(next, START_PAGE))
                 .cookie(sessionCookie(user, method, remember)).build();
     }
 
-    /** A download does not replace the page, so a plain redirect would leave the sign-in button on screen. */
-    private Response.ResponseBuilder openTarget(String target) {
-        return target.startsWith("/files/")
-                ? Response.fromResponse(pages.page(200, Templates.downloadStarting(target)))
-                : seeOther(target);
-    }
-
     public Response signOut(String next) {
-        return seeOther(isAllowedTarget(next) ? next : LOGIN_PAGE).cookie(cookie("", 0)).build();
+        return seeOther(allowedTargetOr(next, LOGIN_PAGE)).cookie(cookie("", 0)).build();
     }
 
     /** User id of a valid session cookie; whether that user is still active is up to the caller. */
     public Optional<Long> verify(String cookie) {
         return signatures.verifySession(cookie);
+    }
+
+    /** The login page, which leads to the given target afterwards; empty for none. */
+    public static String loginPage(String target) {
+        return LOGIN_PAGE + (target.isEmpty() ? "" : "?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
+    }
+
+    /** The requested target if users may be sent there, otherwise the fallback. */
+    public String allowedTargetOr(String target, String fallback) {
+        return isAllowedTarget(target) ? target : fallback;
     }
 
     /** Where users may be sent after signing in or out: this application and the static site. */
@@ -89,6 +94,13 @@ public class SessionService {
     /** Pages of this application. */
     public static boolean isLocalTarget(String target) {
         return target != null && target.length() <= MAX_TARGET && LOCAL_TARGET.matcher(target).matches();
+    }
+
+    /** A download does not replace the page, so a plain redirect would leave the sign-in button on screen. */
+    private Response.ResponseBuilder openTarget(String target) {
+        return target.startsWith("/files/")
+                ? Response.fromResponse(pages.page(200, Templates.downloadStarting(target)))
+                : seeOther(target);
     }
 
     private NewCookie sessionCookie(User user, SignInMethod method, boolean remember) {

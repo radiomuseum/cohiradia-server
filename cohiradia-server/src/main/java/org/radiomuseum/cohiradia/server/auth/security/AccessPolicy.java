@@ -97,6 +97,6 @@ public class AccessPolicy implements HttpSecurityPolicy {
     /** CSRF protection for state-changing requests; browsers always send Origin with them. */
     private boolean sameOrigin(RoutingContext context) {
         var origin = context.request().getHeader("Origin");
-        return origin != null && origin.equalsIgnoreCase(config.publicBaseUrl().replaceAll("/+$", ""));
+        return origin != null && origin.equalsIgnoreCase(config.publicOrigin());
     }
 }

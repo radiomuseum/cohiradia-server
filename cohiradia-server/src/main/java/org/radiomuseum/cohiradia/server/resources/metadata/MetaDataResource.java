@@ -66,7 +66,7 @@ public class MetaDataResource {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
 
-        var baseUrl = config.publicBaseUrl().replaceAll("/+$", "");
+        var baseUrl = config.publicOrigin();
         var result = AttachmentResource.list(descriptor).stream()
                 .map(file -> AttachmentDto.builder()
                         .name(file.getName())

@@ -102,6 +102,11 @@ public class ApplicationConfiguration {
     @ConfigProperty(name = "rmorg.site.base-url", defaultValue = "https://www.cohiradia.org")
     String siteBaseUrl;
 
+    /** The public base URL without trailing slash, as browsers send it in {@code Origin}. */
+    public String publicOrigin() {
+        return publicBaseUrl.replaceAll("/+$", "");
+    }
+
     /** {@link #siteBaseUrl} as browsers send it in the Origin header. */
     public String siteOrigin() {
         return siteBaseUrl.replaceAll("/+$", "");

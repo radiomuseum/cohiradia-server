@@ -41,9 +41,9 @@ public class MagicLinkService {
 
     /** Mails a link if the address belongs to an active user; never tells the caller whether it does. */
     public void request(String email, String next, Language language) {
-        repository.findUser(email).filter(User::active)
+        repository.findActiveUser(email)
                 .filter(user -> limiter.allowAddress("login", user.email()))
-                .ifPresent(user -> mailLink(user, sessions.isAllowedTarget(next) ? next : null, language));
+                .ifPresent(user -> mailLink(user, sessions.allowedTargetOr(next, null), language));
     }
 
     private void mailLink(User user, String next, Language language) {
@@ -53,7 +53,7 @@ public class MagicLinkService {
 
     public Optional<Confirmed> confirm(String token) {
         return tokens.redeem(token, Purpose.LOGIN)
-                .flatMap(t -> repository.findUser(t.subject()).filter(User::active)
+                .flatMap(t -> repository.findActiveUser(t.subject())
                         .map(user -> new Confirmed(user, t.next())));
     }
 }

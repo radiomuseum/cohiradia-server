@@ -41,7 +41,7 @@ public class AccessService {
         if (repository.hasPendingRequest(address) || !limiter.allowAddress("access", address)) {
             return;
         }
-        if (repository.findUser(address).filter(User::active).isPresent()) {
+        if (repository.findActiveUser(address).isPresent()) {
             mails.alreadyApproved(address, language);
             return;
         }

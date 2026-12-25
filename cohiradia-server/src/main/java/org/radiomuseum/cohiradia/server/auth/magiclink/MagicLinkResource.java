@@ -22,9 +22,6 @@ import org.radiomuseum.cohiradia.server.auth.shared.RateLimiter;
 import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-
 /** The login page with the magic-link form, and the page its mails link to. */
 @Path("/view/login")
 @Produces(MediaType.TEXT_HTML)
@@ -74,7 +71,8 @@ public class MagicLinkResource {
             return pages.page(429, AuthPages.Templates.tooManyRequests());
         }
         magicLinks.request(address, next, language.current());
-        return pages.page(200, Templates.loginSent(address, loginLink(target(next)), MagicLinkService.VALIDITY.toMinutes()));
+        var loginLink = SessionService.loginPage(target(next));
+        return pages.page(200, Templates.loginSent(address, loginLink, MagicLinkService.VALIDITY.toMinutes()));
     }
 
     @GET
@@ -92,11 +90,7 @@ public class MagicLinkResource {
                 .orElseGet(() -> pages.page(400, Templates.loginInvalid()));
     }
 
-    private static String loginLink(String target) {
-        return "/view/login" + (target.isEmpty() ? "" : "?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
-    }
-
     private String target(String next) {
-        return sessions.isAllowedTarget(next) ? next : "";
+        return sessions.allowedTargetOr(next, "");
     }
 }

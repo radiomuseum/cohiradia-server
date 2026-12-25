@@ -47,20 +47,20 @@ public class SignatureService {
     /** Cookie value {@code <user id>.<expiry>.<sign-in method>.<signature>}. */
     public String session(long userId, SignInMethod method, Duration lifetime) {
         long expires = Instant.now().plus(lifetime).getEpochSecond();
-        return "%d.%d.%s.%s".formatted(userId, expires, method.id(), sign(sessionText(userId, expires, method.id())));
+        var signature = sign(sessionText(userId, expires, method.id()));
+        return "%d.%d.%s.%s".formatted(userId, expires, method.id(), signature);
     }
 
     public Optional<Long> verifySession(String cookie) {
         var fields = cookie.split("\\.", -1);
-        if (fields.length != 4) {
+        if (fields.length != 4 || SignInMethod.of(fields[2]).isEmpty()) {
             return Optional.empty();
         }
         var user = fields[0];
         var expires = fields[1];
         var method = fields[2];
         var signature = fields[3];
-        return SignInMethod.of(method).isEmpty() ? Optional.empty()
-                : verify(sessionText(user, expires, method), user, expires, signature);
+        return verify(sessionText(user, expires, method), user, expires, signature);
     }
 
     private static String sessionText(Object user, Object expires, String method) {
@@ -70,12 +70,14 @@ public class SignatureService {
     /** Relative signed URL; part is null for downloads that have no part parameter. */
     public String downloadLink(String path, String part, long userId) {
         long expires = Instant.now().plus(config.downloadLinkLifetime()).getEpochSecond();
-        return "%s?%su=%d&exp=%d&sig=%s".formatted(path, part == null ? "" : "part=" + part + "&",
-                userId, expires, sign(downloadText(path, part, userId, expires)));
+        var partParameter = part == null ? "" : "part=" + part + "&";
+        var signature = sign(downloadText(path, part, userId, expires));
+        return "%s?%su=%d&exp=%d&sig=%s".formatted(path, partParameter, userId, expires, signature);
     }
 
     public Optional<Long> verifyDownload(String path, String part, String user, String expires, String signature) {
-        if (!SIGNABLE.matcher(path).matches() || user == null || expires == null || signature == null) {
+        boolean complete = user != null && expires != null && signature != null;
+        if (!complete || !SIGNABLE.matcher(path).matches()) {
             return Optional.empty();
         }
         return verify(downloadText(path, part, user, expires), user, expires, signature);
