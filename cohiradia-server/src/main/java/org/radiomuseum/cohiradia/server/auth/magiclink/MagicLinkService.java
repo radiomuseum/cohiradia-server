@@ -43,8 +43,12 @@ public class MagicLinkService {
     public void request(String email, String next, Language language) {
         repository.findUser(email).filter(User::active)
                 .filter(user -> limiter.allowAddress("login", user.email()))
-                .ifPresent(user -> mails.loginLink(user.email(), language, tokens.issue(Purpose.LOGIN, user.id(),
-                        sessions.isAllowedTarget(next) ? next : null, VALIDITY), VALIDITY));
+                .ifPresent(user -> mailLink(user, sessions.isAllowedTarget(next) ? next : null, language));
+    }
+
+    private void mailLink(User user, String next, Language language) {
+        var token = tokens.issue(Purpose.LOGIN, user.id(), next, VALIDITY);
+        mails.loginLink(user.email(), language, token, VALIDITY);
     }
 
     public Optional<Confirmed> confirm(String token) {

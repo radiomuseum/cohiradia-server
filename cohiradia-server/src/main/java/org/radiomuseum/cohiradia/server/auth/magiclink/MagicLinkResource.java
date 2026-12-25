@@ -74,9 +74,7 @@ public class MagicLinkResource {
             return pages.page(429, AuthPages.Templates.tooManyRequests());
         }
         magicLinks.request(address, next, language.current());
-        var target = target(next);
-        var loginLink = "/view/login" + (target.isEmpty() ? "" : "?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
-        return pages.page(200, Templates.loginSent(address, loginLink, MagicLinkService.VALIDITY.toMinutes()));
+        return pages.page(200, Templates.loginSent(address, loginLink(target(next)), MagicLinkService.VALIDITY.toMinutes()));
     }
 
     @GET
@@ -92,6 +90,10 @@ public class MagicLinkResource {
         return magicLinks.confirm(token)
                 .map(confirmed -> sessions.signIn(confirmed.user(), SignInMethod.MAGIC_LINK, confirmed.next(), remember))
                 .orElseGet(() -> pages.page(400, Templates.loginInvalid()));
+    }
+
+    private static String loginLink(String target) {
+        return "/view/login" + (target.isEmpty() ? "" : "?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8));
     }
 
     private String target(String next) {

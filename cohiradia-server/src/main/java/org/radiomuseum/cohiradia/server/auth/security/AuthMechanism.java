@@ -23,6 +23,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Establishes who is calling, for JAX-RS resources and static files alike:
@@ -63,27 +64,39 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
     }
 
     private Optional<SecurityIdentity> identify(RoutingContext context) {
-        var path = context.normalizedPath();
-        if (path.startsWith("/api/admin/") && hasAdminToken(context)) {
-            return Optional.of(QuarkusSecurityIdentity.builder()
-                    .setPrincipal(new QuarkusPrincipal("admin-token")).addRole(ROLE_ADMIN).build());
-        }
-        return signedLink(context, path)
-                .map(user -> identity(user, ROLE_SIGNED_LINK))
-                .or(() -> Optional.ofNullable(context.request().getCookie(SessionService.COOKIE))
-                        .flatMap(cookie -> sessions.verify(cookie.getValue()))
-                        .flatMap(this::activeUser)
-                        .map(user -> user.admin()
-                                ? identity(user, ROLE_USER, ROLE_ADMIN) : identity(user, ROLE_USER)));
+        return byAdminToken(context)
+                .or(() -> bySignedLink(context))
+                .or(() -> bySessionCookie(context));
     }
 
-    private Optional<User> signedLink(RoutingContext context, String path) {
+    private Optional<SecurityIdentity> byAdminToken(RoutingContext context) {
+        if (!context.normalizedPath().startsWith("/api/admin/") || !hasAdminToken(context)) {
+            return Optional.empty();
+        }
+        return Optional.of(QuarkusSecurityIdentity.builder()
+                .setPrincipal(new QuarkusPrincipal("admin-token")).addRole(ROLE_ADMIN).build());
+    }
+
+    private Optional<SecurityIdentity> bySignedLink(RoutingContext context) {
         var query = context.queryParams();
         if (!query.contains("sig") || query.getAll("part").size() > 1) {
             return Optional.empty();
         }
-        return signatures.verifyDownload(path, query.get("part"), query.get("u"), query.get("exp"), query.get("sig"))
-                .flatMap(this::activeUser);
+        return signatures.verifyDownload(context.normalizedPath(),
+                        query.get("part"), query.get("u"), query.get("exp"), query.get("sig"))
+                .flatMap(this::activeUser)
+                .map(user -> identity(user, ROLE_SIGNED_LINK));
+    }
+
+    private Optional<SecurityIdentity> bySessionCookie(RoutingContext context) {
+        return Optional.ofNullable(context.request().getCookie(SessionService.COOKIE))
+                .flatMap(cookie -> sessions.verify(cookie.getValue()))
+                .flatMap(this::activeUser)
+                .map(user -> identity(user, sessionRoles(user)));
+    }
+
+    private static String[] sessionRoles(User user) {
+        return user.admin() ? new String[]{ROLE_USER, ROLE_ADMIN} : new String[]{ROLE_USER};
     }
 
     private Optional<User> activeUser(long id) {
@@ -93,7 +106,7 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
     private static SecurityIdentity identity(User user, String... roles) {
         return QuarkusSecurityIdentity.builder()
                 .setPrincipal(new QuarkusPrincipal(user.email()))
-                .addRoles(java.util.Set.of(roles))
+                .addRoles(Set.of(roles))
                 .addAttribute(USER_ID, user.id())
                 .build();
     }
@@ -115,12 +128,16 @@ public class AuthMechanism implements HttpAuthenticationMechanism {
     /** Browsers opening a page or a download go to the login form, everything else gets a 401. */
     @Override
     public Uni<ChallengeData> getChallenge(RoutingContext context) {
-        var accept = context.request().getHeader("Accept");
-        boolean browser = context.request().method() == HttpMethod.GET
-                && accept != null && accept.contains("text/html")
-                && SessionService.isLocalTarget(context.request().uri());
-        return Uni.createFrom().item(browser
+        return Uni.createFrom().item(isBrowserNavigation(context)
                 ? new ChallengeData(303, "Location", loginPage(context))
                 : new ChallengeData(401, null, null));
+    }
+
+    private static boolean isBrowserNavigation(RoutingContext context) {
+        var request = context.request();
+        var accept = request.getHeader("Accept");
+        return request.method() == HttpMethod.GET
+                && accept != null && accept.contains("text/html")
+                && SessionService.isLocalTarget(request.uri());
     }
 }

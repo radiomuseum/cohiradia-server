@@ -46,7 +46,8 @@ public class AccessService {
             return;
         }
         long id = repository.addRequest(address, name, reason, language);
-        mails.verifyRequest(address, language, tokens.issue(Purpose.VERIFY_REQUEST, id, null, VERIFY_VALIDITY), VERIFY_VALIDITY);
+        var token = tokens.issue(Purpose.VERIFY_REQUEST, id, null, VERIFY_VALIDITY);
+        mails.verifyRequest(address, language, token, VERIFY_VALIDITY);
     }
 
     /** Confirms the address of a request and notifies the admins. */

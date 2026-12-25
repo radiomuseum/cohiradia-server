@@ -14,14 +14,18 @@ import org.sqlite.SQLiteDataSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,22 +66,38 @@ public class AuthRepository {
 
     @PostConstruct
     synchronized void init() {
+        connection = open(config.authDb().getAbsoluteFile().toPath());
+        createTables();
+        addLastSignIn();
+        loadUsers();
+        ensureInitialAdmin();
+        purge();
+    }
+
+    private static Connection open(Path file) {
         try {
-            var file = config.authDb().getAbsoluteFile().toPath();
-            Files.createDirectories(file.getParent());
-            if (!Files.exists(file)) {
-                Files.createFile(file);
-            }
-            if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
-                Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
-            }
+            createPrivateFile(file);
             // Not via DriverManager: it cannot see the driver after a restart in dev mode.
             var dataSource = new SQLiteDataSource();
             dataSource.setUrl("jdbc:sqlite:" + file);
-            connection = dataSource.getConnection();
+            return dataSource.getConnection();
         } catch (IOException | SQLException e) {
-            throw new IllegalStateException("Cannot open auth database " + config.authDb(), e);
+            throw new IllegalStateException("Cannot open auth database " + file, e);
         }
+    }
+
+    /** Creates the file if needed; only its owner may read it. */
+    private static void createPrivateFile(Path file) throws IOException {
+        Files.createDirectories(file.getParent());
+        if (!Files.exists(file)) {
+            Files.createFile(file);
+        }
+        if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+        }
+    }
+
+    private void createTables() {
         update("""
                 CREATE TABLE IF NOT EXISTS users (
                   id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
@@ -93,10 +113,10 @@ public class AuthRepository {
                   hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, subject INTEGER NOT NULL,
                   next TEXT, expires_at INTEGER NOT NULL)""");
         update("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)");
-        addLastSignIn();
+    }
+
+    private void loadUsers() {
         query("SELECT * FROM users", AuthRepository::toUser).forEach(user -> users.put(user.id(), user));
-        ensureInitialAdmin();
-        purge();
     }
 
     /** Databases created before this column existed: their users may have signed in, so it is unknown. */
@@ -116,7 +136,7 @@ public class AuthRepository {
     }
 
     private void ensureInitialAdmin() {
-        if (users.values().stream().anyMatch(user -> user.active() && user.admin())) {
+        if (users.values().stream().anyMatch(User::activeAdmin)) {
             return;
         }
         var email = config.initialAdmin().map(AuthRepository::normalize).orElse("");
@@ -129,7 +149,7 @@ public class AuthRepository {
     }
 
     public static String normalize(String email) {
-        return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
     // ---------- Users ----------
@@ -149,11 +169,11 @@ public class AuthRepository {
     }
 
     public List<User> users() {
-        return users.values().stream().sorted(java.util.Comparator.comparing(User::email)).toList();
+        return users.values().stream().sorted(Comparator.comparing(User::email)).toList();
     }
 
     public List<User> activeAdmins() {
-        return users().stream().filter(user -> user.active() && user.admin()).toList();
+        return users().stream().filter(User::activeAdmin).toList();
     }
 
     /** Creates the user, or reactivates an existing one; never takes admin rights away. */
@@ -168,6 +188,12 @@ public class AuthRepository {
 
     /** What an admin can change about a user; null keeps the current value. */
     public record UserChange(Boolean active, Boolean admin, String name, Language language) {
+
+        /** The change with every null replaced by the current value. */
+        private UserChange completedFrom(User user) {
+            return new UserChange(active == null ? user.active() : active, admin == null ? user.admin() : admin,
+                    name == null ? user.name() : name, language == null ? user.language() : language);
+        }
     }
 
     public synchronized Optional<User> changeUser(long id, UserChange change) {
@@ -175,15 +201,13 @@ public class AuthRepository {
         if (user == null) {
             return Optional.empty();
         }
-        boolean active = change.active() == null ? user.active() : change.active();
-        boolean admin = change.admin() == null ? user.admin() : change.admin();
-        boolean losesAdmin = user.active() && user.admin() && !(active && admin);
+        var changed = change.completedFrom(user);
+        boolean losesAdmin = user.activeAdmin() && !(changed.active() && changed.admin());
         if (losesAdmin && activeAdmins().size() == 1) {
             throw new LastAdminException();
         }
         update("UPDATE users SET active = ?, admin = ?, name = ?, language = ? WHERE id = ?",
-                active ? 1 : 0, admin ? 1 : 0, change.name() == null ? user.name() : change.name(),
-                (change.language() == null ? user.language() : change.language()).code(), id);
+                changed.active() ? 1 : 0, changed.admin() ? 1 : 0, changed.name(), changed.language().code(), id);
         return Optional.of(reload(id));
     }
 
@@ -302,9 +326,7 @@ public class AuthRepository {
 
     private int update(String sql, Object... parameters) {
         try (var statement = connection.prepareStatement(sql)) {
-            for (int i = 0; i < parameters.length; i++) {
-                statement.setObject(i + 1, parameters[i]);
-            }
+            bind(statement, parameters);
             return statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Auth database update failed", e);
@@ -313,9 +335,7 @@ public class AuthRepository {
 
     private <T> List<T> query(String sql, RowMapper<T> mapper, Object... parameters) {
         try (var statement = connection.prepareStatement(sql)) {
-            for (int i = 0; i < parameters.length; i++) {
-                statement.setObject(i + 1, parameters[i]);
-            }
+            bind(statement, parameters);
             var result = new ArrayList<T>();
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
@@ -325,6 +345,12 @@ public class AuthRepository {
             return result;
         } catch (SQLException e) {
             throw new IllegalStateException("Auth database query failed", e);
+        }
+    }
+
+    private static void bind(PreparedStatement statement, Object... parameters) throws SQLException {
+        for (int i = 0; i < parameters.length; i++) {
+            statement.setObject(i + 1, parameters[i]);
         }
     }
 

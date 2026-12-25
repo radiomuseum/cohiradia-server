@@ -25,6 +25,27 @@ import org.radiomuseum.cohiradia.server.i18n.RequestLanguage;
 @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
 public class AccessResource {
 
+    /** What the visitor entered, cleaned up. */
+    record Input(String name, String email, String reason) {
+
+        static final Input EMPTY = new Input("", "", "");
+
+        static Input of(String name, String email, String reason) {
+            // One line only: the name appears in the mail to the admins.
+            return new Input(trim(name).replaceAll("\\s+", " "), trim(email), trim(reason));
+        }
+
+        Errors errors() {
+            return new Errors(name.isEmpty() || name.length() > MAX_NAME,
+                    !AuthRepository.isValidEmail(email),
+                    reason.isEmpty() || reason.length() > MAX_REASON);
+        }
+
+        private static String trim(String value) {
+            return value == null ? "" : value.trim();
+        }
+    }
+
     /** The form fields that need correction; the template holds the messages. */
     record Errors(boolean name, boolean email, boolean reason) {
 
@@ -63,7 +84,7 @@ public class AccessResource {
 
     @GET
     public Response form() {
-        return form(200, Errors.NONE, "", "", "");
+        return form(200, Errors.NONE, Input.EMPTY);
     }
 
     /** With {@code edit} the form is shown again with its values, to correct a mistyped address. */
@@ -71,24 +92,19 @@ public class AccessResource {
     public Response request(@FormParam("name") String name, @FormParam("email") String email,
                             @FormParam("reason") String reason, @FormParam("edit") boolean edit,
                             @Context HttpServerRequest request) {
-        // One line only: the name appears in the mail to the admins.
-        var cleanName = name == null ? "" : name.replaceAll("\\s+", " ").trim();
-        var cleanEmail = email == null ? "" : email.trim();
-        var cleanReason = reason == null ? "" : reason.trim();
+        var input = Input.of(name, email, reason);
         if (edit) {
-            return form(200, Errors.NONE, cleanName, cleanEmail, cleanReason);
+            return form(200, Errors.NONE, input);
         }
-        var errors = new Errors(cleanName.isEmpty() || cleanName.length() > MAX_NAME,
-                !AuthRepository.isValidEmail(cleanEmail),
-                cleanReason.isEmpty() || cleanReason.length() > MAX_REASON);
+        var errors = input.errors();
         if (errors.any()) {
-            return form(400, errors, cleanName, cleanEmail, cleanReason);
+            return form(400, errors, input);
         }
         if (!limiter.allowClient(request)) {
             return pages.page(429, AuthPages.Templates.tooManyRequests());
         }
-        access.request(cleanEmail, cleanName, cleanReason, language.current());
-        return pages.page(200, Templates.accessSent(cleanName, cleanEmail, cleanReason,
+        access.request(input.email(), input.name(), input.reason(), language.current());
+        return pages.page(200, Templates.accessSent(input.name(), input.email(), input.reason(),
                 AccessService.VERIFY_VALIDITY.toHours()));
     }
 
@@ -106,7 +122,8 @@ public class AccessResource {
                 : pages.page(400, Templates.accessInvalid());
     }
 
-    private Response form(int status, Errors errors, String name, String email, String reason) {
-        return pages.page(status, Templates.access(errors, name, email, reason, MAX_NAME, MAX_REASON));
+    private Response form(int status, Errors errors, Input input) {
+        return pages.page(status, Templates.access(errors, input.name(), input.email(), input.reason(),
+                MAX_NAME, MAX_REASON));
     }
 }

@@ -42,27 +42,44 @@ public class AccessPolicy implements HttpSecurityPolicy {
     public Uni<CheckResult> checkPermission(RoutingContext context, Uni<SecurityIdentity> identity,
                                             AuthorizationRequestContext requestContext) {
         var path = context.normalizedPath();
-        var method = context.request().method();
-        boolean read = method == HttpMethod.GET || method == HttpMethod.HEAD;
-
-        if ((read || method == HttpMethod.OPTIONS) && PUBLIC_READ.matcher(path).matches()) {
-            return CheckResult.permit();
-        }
-        if (LaunchMode.current() == LaunchMode.DEVELOPMENT && path.startsWith("/q/")) {
+        if (isPublicRead(context, path) || isDevTool(path)) {
             return CheckResult.permit();
         }
         if (PUBLIC_FORMS.contains(path)) {
-            return read || sameOrigin(context) || path.equals(LOGOUT) && maySignOut(context)
-                    ? CheckResult.permit() : CheckResult.deny();
+            return mayUseForm(context, path) ? CheckResult.permit() : CheckResult.deny();
         }
-        return identity.map(caller -> {
-            boolean allowed = caller.hasRole(AuthMechanism.ROLE_ADMIN)
-                    || read && USER.matcher(path).matches()
-                    && (caller.hasRole(AuthMechanism.ROLE_USER) || caller.hasRole(AuthMechanism.ROLE_SIGNED_LINK));
-            // The admin token is a custom header and cannot be sent by a foreign page, a cookie can.
-            boolean cookie = caller.getAttribute(AuthMechanism.USER_ID) != null;
-            return allowed && (read || !cookie || sameOrigin(context)) ? CheckResult.PERMIT : CheckResult.DENY;
-        });
+        return identity.map(caller -> hasRequiredRole(caller, context, path) && !maybeForged(caller, context)
+                ? CheckResult.PERMIT : CheckResult.DENY);
+    }
+
+    private static boolean isPublicRead(RoutingContext context, String path) {
+        return (isRead(context) || context.request().method() == HttpMethod.OPTIONS)
+                && PUBLIC_READ.matcher(path).matches();
+    }
+
+    private static boolean isDevTool(String path) {
+        return LaunchMode.current() == LaunchMode.DEVELOPMENT && path.startsWith("/q/");
+    }
+
+    private boolean mayUseForm(RoutingContext context, String path) {
+        return isRead(context) || sameOrigin(context) || path.equals(LOGOUT) && maySignOut(context);
+    }
+
+    private static boolean hasRequiredRole(SecurityIdentity caller, RoutingContext context, String path) {
+        return caller.hasRole(AuthMechanism.ROLE_ADMIN)
+                || isRead(context) && USER.matcher(path).matches()
+                && (caller.hasRole(AuthMechanism.ROLE_USER) || caller.hasRole(AuthMechanism.ROLE_SIGNED_LINK));
+    }
+
+    /** The admin token is a custom header and cannot be sent by a foreign page, a cookie can. */
+    private boolean maybeForged(SecurityIdentity caller, RoutingContext context) {
+        boolean cookie = caller.getAttribute(AuthMechanism.USER_ID) != null;
+        return cookie && !isRead(context) && !sameOrigin(context);
+    }
+
+    private static boolean isRead(RoutingContext context) {
+        var method = context.request().method();
+        return method == HttpMethod.GET || method == HttpMethod.HEAD;
     }
 
     /**

@@ -52,8 +52,15 @@ public class SignatureService {
 
     public Optional<Long> verifySession(String cookie) {
         var fields = cookie.split("\\.", -1);
-        return fields.length != 4 || SignInMethod.of(fields[2]).isEmpty() ? Optional.empty()
-                : verify(sessionText(fields[0], fields[1], fields[2]), fields[0], fields[1], fields[3]);
+        if (fields.length != 4) {
+            return Optional.empty();
+        }
+        var user = fields[0];
+        var expires = fields[1];
+        var method = fields[2];
+        var signature = fields[3];
+        return SignInMethod.of(method).isEmpty() ? Optional.empty()
+                : verify(sessionText(user, expires, method), user, expires, signature);
     }
 
     private static String sessionText(Object user, Object expires, String method) {
@@ -79,12 +86,19 @@ public class SignatureService {
     }
 
     private Optional<Long> verify(String text, String user, String expires, String signature) {
-        if (!MessageDigest.isEqual(sign(text).getBytes(StandardCharsets.UTF_8),
-                signature.getBytes(StandardCharsets.UTF_8))) {
-            return Optional.empty();
-        }
-        return Long.parseLong(expires) <= Instant.now().getEpochSecond()
-                ? Optional.empty() : Optional.of(Long.parseLong(user));
+        // The signature comes first: only then are user and expiry known to be numbers.
+        return isSignatureOf(text, signature) && !isExpired(expires)
+                ? Optional.of(Long.parseLong(user)) : Optional.empty();
+    }
+
+    /** Compares in constant time, so that response times reveal nothing about the signature. */
+    private boolean isSignatureOf(String text, String signature) {
+        return MessageDigest.isEqual(sign(text).getBytes(StandardCharsets.UTF_8),
+                signature.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean isExpired(String expires) {
+        return Long.parseLong(expires) <= Instant.now().getEpochSecond();
     }
 
     @SneakyThrows

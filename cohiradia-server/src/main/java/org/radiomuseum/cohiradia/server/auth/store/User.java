@@ -8,4 +8,8 @@ import org.radiomuseum.cohiradia.server.i18n.Language;
  */
 public record User(long id, String email, String name, boolean admin, boolean active, Language language,
                    String createdAt, String createdBy, String lastSignIn) {
+
+    boolean activeAdmin() {
+        return active && admin;
+    }
 }

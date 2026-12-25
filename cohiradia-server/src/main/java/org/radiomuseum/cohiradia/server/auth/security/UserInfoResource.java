@@ -13,6 +13,7 @@ import org.radiomuseum.cohiradia.server.ApplicationConfiguration;
 import org.radiomuseum.cohiradia.server.auth.store.AuthRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Tells the static site who is signed in, so it can show or hide features. Not a security check:
@@ -26,6 +27,8 @@ public class UserInfoResource {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record UserInfo(boolean authenticated, String name, List<String> roles) {
+
+        static final UserInfo SIGNED_OUT = new UserInfo(false, null, null);
     }
 
     @Inject
@@ -40,15 +43,17 @@ public class UserInfoResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response userInfo(@HeaderParam("Origin") String origin) {
-        Long userId = identity.getAttribute(AuthMechanism.USER_ID);
-        var info = userId == null ? new UserInfo(false, null, null)
-                : repository.findUser(userId)
-                        .map(user -> new UserInfo(true, user.name(), identity.getRoles().stream().sorted().toList()))
-                        .orElseGet(() -> new UserInfo(false, null, null));
-        var response = Response.ok(info).header("Cache-Control", "no-store").header("Vary", "Origin");
+        var response = Response.ok(currentUser()).header("Cache-Control", "no-store").header("Vary", "Origin");
         if (config.siteOrigin().equalsIgnoreCase(origin)) {
             response.header("Access-Control-Allow-Origin", origin).header("Access-Control-Allow-Credentials", "true");
         }
         return response.build();
+    }
+
+    private UserInfo currentUser() {
+        return Optional.ofNullable(identity.<Long>getAttribute(AuthMechanism.USER_ID))
+                .flatMap(repository::findUser)
+                .map(user -> new UserInfo(true, user.name(), identity.getRoles().stream().sorted().toList()))
+                .orElse(UserInfo.SIGNED_OUT);
     }
 }

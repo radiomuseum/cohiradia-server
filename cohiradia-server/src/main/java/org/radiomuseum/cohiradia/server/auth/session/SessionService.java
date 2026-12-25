@@ -60,15 +60,15 @@ public class SessionService {
      */
     public Response signIn(User user, SignInMethod method, String next, boolean remember) {
         repository.signedIn(user.id(), language.current());
-        var lifetime = lifetime(method, remember);
-        var cookie = cookie(signatures.session(user.id(), method, lifetime),
-                remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);
-        var target = isAllowedTarget(next) ? next : START_PAGE;
-        // A download does not replace the page, so a plain redirect would leave the sign-in button on screen.
-        var response = target.startsWith("/files/")
+        return openTarget(isAllowedTarget(next) ? next : START_PAGE)
+                .cookie(sessionCookie(user, method, remember)).build();
+    }
+
+    /** A download does not replace the page, so a plain redirect would leave the sign-in button on screen. */
+    private Response.ResponseBuilder openTarget(String target) {
+        return target.startsWith("/files/")
                 ? Response.fromResponse(pages.page(200, Templates.downloadStarting(target)))
                 : seeOther(target);
-        return response.cookie(cookie).build();
     }
 
     public Response signOut(String next) {
@@ -89,6 +89,12 @@ public class SessionService {
     /** Pages of this application. */
     public static boolean isLocalTarget(String target) {
         return target != null && target.length() <= MAX_TARGET && LOCAL_TARGET.matcher(target).matches();
+    }
+
+    private NewCookie sessionCookie(User user, SignInMethod method, boolean remember) {
+        var lifetime = lifetime(method, remember);
+        return cookie(signatures.session(user.id(), method, lifetime),
+                remember ? (int) lifetime.toSeconds() : NewCookie.DEFAULT_MAX_AGE);
     }
 
     private Duration lifetime(SignInMethod method, boolean remember) {
