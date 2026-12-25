@@ -211,12 +211,43 @@ public class AuthRepository {
         }
         var changed = change.completedFrom(user);
         boolean losesAdmin = user.activeAdmin() && !(changed.active() && changed.admin());
-        if (losesAdmin && activeAdmins().size() == 1) {
-            throw new LastAdminException();
+        if (losesAdmin) {
+            requireAnotherAdmin();
         }
         update("UPDATE users SET active = ?, admin = ?, name = ?, language = ? WHERE id = ?",
                 changed.active() ? 1 : 0, changed.admin() ? 1 : 0, changed.name(), changed.language().code(), id);
         return Optional.of(reload(id));
+    }
+
+    /**
+     * Deletes the user with all access requests of the address and the unused links in mails. Ids are
+     * never assigned again, so old sessions and download links cannot pass to another user.
+     */
+    public synchronized Optional<User> deleteUser(long id) {
+        var user = users.get(id);
+        if (user == null) {
+            return Optional.empty();
+        }
+        if (user.activeAdmin()) {
+            requireAnotherAdmin();
+        }
+        inTransaction(() -> deleteRows(user));
+        users.remove(id);
+        return Optional.of(user);
+    }
+
+    private void deleteRows(User user) {
+        update("DELETE FROM tokens WHERE purpose = ? AND subject = ?", Purpose.LOGIN.name(), user.id());
+        update("DELETE FROM tokens WHERE purpose = ? AND subject IN (SELECT id FROM access_requests WHERE email = ?)",
+                Purpose.VERIFY_REQUEST.name(), user.email());
+        update("DELETE FROM access_requests WHERE email = ?", user.email());
+        update("DELETE FROM users WHERE id = ?", user.id());
+    }
+
+    private void requireAnotherAdmin() {
+        if (activeAdmins().size() == 1) {
+            throw new LastAdminException();
+        }
     }
 
     /** Remembers the time, and the language for mails to the user. */
@@ -330,6 +361,24 @@ public class AuthRepository {
 
     private interface RowMapper<T> {
         T map(ResultSet row) throws SQLException;
+    }
+
+    /** All changes or none. */
+    private void inTransaction(Runnable changes) {
+        try {
+            connection.setAutoCommit(false);
+            try {
+                changes.run();
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Auth database transaction failed", e);
+        }
     }
 
     private int update(String sql, Object... parameters) {

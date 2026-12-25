@@ -35,7 +35,7 @@ public class UserAdminViewResource {
     @Inject
     SecurityIdentity identity;
 
-    /** The user looking at the page is marked and cannot be blocked or demoted there. */
+    /** The user looking at the page is marked and cannot be blocked, demoted or deleted there. */
     public record UserRow(User user, boolean self, String createdBy) {
     }
 

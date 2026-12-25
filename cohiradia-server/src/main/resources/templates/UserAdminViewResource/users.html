@@ -59,6 +59,7 @@
                     {#else}<button data-change="makeAdmin">{msg:makeAdmin}</button>{/if}
                     {#if user.active}<button class="text-danger" data-change="block">{msg:block}</button>
                     {#else}<button data-change="unblock">{msg:unblock}</button>{/if}
+                    <button class="text-danger" data-change="delete">{msg:deleteUser}</button>
                     {/if}
                 </div>
             </td>
@@ -150,6 +151,7 @@
      data-created="{msg:doneCreated}"
      data-edited="{msg:doneEdited}"
      data-ask-block="{msg:askBlock}" data-done-block="{msg:doneBlocked}" data-done-unblock="{msg:doneUnblocked}"
+     data-ask-delete="{msg:askDelete}" data-done-delete="{msg:doneDeleted}"
      data-ask-make-admin="{msg:askMakeAdmin}" data-done-make-admin="{msg:doneAdmin}"
      data-ask-revoke-admin="{msg:askRevokeAdmin}" data-done-revoke-admin="{msg:doneNoAdmin}"></div>
 <script>
@@ -254,7 +256,7 @@
             const user = button.parentElement.dataset;
             button.parentElement.hidePopover();
             const apply = function () {
-                send('PATCH', '/users/' + user.user, changes[change], withName(texts[key('done', change)], user.name));
+                send(change === 'delete' ? 'DELETE' : 'PATCH', '/users/' + user.user, changes[change], withName(texts[key('done', change)], user.name));
             };
             const question = texts[key('ask', change)];
             if (!question) { apply(); return; }

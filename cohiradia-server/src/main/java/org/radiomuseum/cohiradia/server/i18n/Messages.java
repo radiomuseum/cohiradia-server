@@ -185,6 +185,9 @@ public interface Messages {
     String unblock();
 
     @Message
+    String deleteUser();
+
+    @Message
     String revokeAdmin();
 
     @Message
@@ -377,6 +380,9 @@ public interface Messages {
     String askBlock();
 
     @Message
+    String askDelete();
+
+    @Message
     String askMakeAdmin();
 
     @Message
@@ -396,6 +402,9 @@ public interface Messages {
 
     @Message
     String doneUnblocked();
+
+    @Message
+    String doneDeleted();
 
     @Message
     String doneAdmin();

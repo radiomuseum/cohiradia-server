@@ -456,6 +456,45 @@ class AccessControlTest {
     }
 
     @Test
+    void deletingAUserRemovesRequestsSessionsAndLinks() {
+        var email = randomEmail();
+        requestAccess(email, "Eve", "why");
+        form().formParam("token", mailedToken(email)).post("/view/access/confirm");
+        decide(email, true).then().statusCode(200);
+        long id = repository.findUser(email).orElseThrow().id();
+        long other = newUser();
+        var link = signedLink(id, "/files/wav/100?part=0");
+        mailbox.clear();
+        form().formParam("email", email).post("/view/login");
+        var loginToken = mailedToken(email);
+
+        deleteUser(id).then().statusCode(204);
+
+        assertThat(repository.findUser(email)).isEmpty();
+        assertThat(repository.requests()).noneMatch(r -> r.email().equals(email));
+        assertThat(repository.findUser(other)).isPresent();
+        as(id).get("/view/recordings/").then().statusCode(401);
+        given().get(link).then().statusCode(401);
+        form().formParam("token", loginToken).post("/view/login/confirm").then().statusCode(400);
+        deleteUser(id).then().statusCode(404);
+
+        // The address can apply again, and the new user gets a new id.
+        assertThat(repository.saveUser(email, "Eve", false, Language.EN, "test").id()).isGreaterThan(other);
+    }
+
+    @Test
+    void ownAccountLastAdminAndForeignPagesCannotDelete() {
+        deleteUser(1).then().statusCode(409).body(containsString("own account"));
+        given().header("X-Admin-Token", ADMIN_TOKEN).delete("/api/admin/users/1")
+                .then().statusCode(409).body(containsString("last active admin"));
+        long id = newUser();
+        as(1).header("Origin", "https://evil.example").delete("/api/admin/users/" + id).then().statusCode(403);
+        as(id).header("Origin", ORIGIN).delete("/api/admin/users/" + newUser()).then().statusCode(403);
+        assertThat(repository.findUser(id)).isPresent();
+        assertThat(repository.findUser(1)).isPresent();
+    }
+
+    @Test
     void nameAndMailLanguageCanBeChanged() {
         long id = newUser();
         changeUser(id, "{\"name\":\" Eva <b> \",\"language\":\"de\"}").then().statusCode(200);
@@ -517,6 +556,10 @@ class AccessControlTest {
 
     private static Response changeUser(long id, String json) {
         return as(1).header("Origin", ORIGIN).contentType("application/json").body(json).patch("/api/admin/users/" + id);
+    }
+
+    private static Response deleteUser(long id) {
+        return as(1).header("Origin", ORIGIN).contentType("application/json").delete("/api/admin/users/" + id);
     }
 
     private static void requestAccess(String email, String name, String reason) {

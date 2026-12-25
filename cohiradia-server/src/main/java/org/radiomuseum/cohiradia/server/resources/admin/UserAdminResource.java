@@ -4,6 +4,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.PATCH;
@@ -73,16 +74,30 @@ public class UserAdminResource {
         if (name != null && (name.isEmpty() || name.length() > 100)) {
             throw new BadRequestException("invalid name");
         }
-        Long callerId = identity.getAttribute(AuthMechanism.USER_ID);
-        if (callerId != null && callerId == id
-                && (Boolean.FALSE.equals(change.active()) || Boolean.FALSE.equals(change.admin()))) {
-            return Response.status(Response.Status.CONFLICT).entity("{\"error\":\"own account\"}").build();
+        boolean takesRights = Boolean.FALSE.equals(change.active()) || Boolean.FALSE.equals(change.admin());
+        if (takesRights && isCaller(id)) {
+            return conflict("own account");
         }
         try {
             return Response.ok(repository.changeUser(id, new UserChange(change.active(), change.admin(), name, change.language()))
                     .orElseThrow(NotFoundException::new)).build();
         } catch (AuthRepository.LastAdminException e) {
-            return Response.status(Response.Status.CONFLICT).entity("{\"error\":\"last active admin\"}").build();
+            return conflict("last active admin");
+        }
+    }
+
+    /** Deletes the user and the access requests of the address for good. Nobody can delete themselves. */
+    @DELETE
+    @Path("/users/{id}")
+    public Response deleteUser(@PathParam("id") long id) {
+        if (isCaller(id)) {
+            return conflict("own account");
+        }
+        try {
+            repository.deleteUser(id).orElseThrow(NotFoundException::new);
+            return Response.noContent().build();
+        } catch (AuthRepository.LastAdminException e) {
+            return conflict("last active admin");
         }
     }
 
@@ -101,8 +116,16 @@ public class UserAdminResource {
         var comment = decision.comment() == null ? "" : decision.comment().trim();
         return access.decide(id, decision.approve(), caller(), comment)
                 .map(request -> Response.ok(request).build())
-                .orElseGet(() -> Response.status(Response.Status.CONFLICT)
-                        .entity("{\"error\":\"request is not pending\"}").build());
+                .orElseGet(() -> conflict("request is not pending"));
+    }
+
+    private static Response conflict(String error) {
+        return Response.status(Response.Status.CONFLICT).entity("{\"error\":\"" + error + "\"}").build();
+    }
+
+    private boolean isCaller(long userId) {
+        Long callerId = identity.getAttribute(AuthMechanism.USER_ID);
+        return callerId != null && callerId == userId;
     }
 
     private String caller() {
